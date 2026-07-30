@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Runtime data ingested from user uploads — not part of the source tree
+data/raw/
+data/processed/
+*.duckdb
+
+.DS_Store

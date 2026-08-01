@@ -39,3 +39,9 @@ converse com o agente sobre os dados.
 ```bash
 pytest
 ```
+
+## Documentação de arquitetura
+
+As principais escolhas técnicas e suas justificativas estão registradas como
+[Decisões de Arquitetura (ADRs)](docs/adr/README.md). Essa documentação explica
+o contexto de cada decisão, as alternativas consideradas e suas consequências.

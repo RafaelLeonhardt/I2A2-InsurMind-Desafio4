@@ -21,6 +21,8 @@ código.
 | [0005](0005-adotar-claude-com-openai-como-alternativa.md) | Adotar Claude como LLM principal e OpenAI como alternativa | Aceita |
 | [0006](0006-orientar-implementacao-pelos-criterios-do-desafio.md) | Orientar toda implementação pelos critérios de avaliação do desafio | Aceita |
 | [0007](0007-adotar-boas-praticas-de-engenharia.md) | Adotar boas práticas de engenharia na solução | Aceita |
+| [0008](0008-adotar-streamlit-com-interface-conversacional.md) | Adotar Streamlit com uma experiência de usuário conversacional | Aceita |
+| [0009](0009-adotar-duckdb-para-persistencia-local.md) | Adotar DuckDB para persistência local em arquivo | Aceita |
 
 ## Estrutura dos registros
 

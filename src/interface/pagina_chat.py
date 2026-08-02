@@ -9,6 +9,8 @@ import streamlit as st
 from src.conversas.modelos import Conversa
 from src.conversas.servico_conversas import ServicoConversas
 from src.interface.estado_interface import inicializar_conexao
+from src.importacoes.modelos import EstadoImportacao
+from src.importacoes.servico_importacoes import ServicoImportacoes
 
 
 def aplicar_estilos() -> None:
@@ -80,7 +82,6 @@ def renderizar_barra_lateral(
                             _titulo_curto(conversa.titulo),
                             key=f"selecionar_{conversa.id}",
                             disabled=ativa,
-                            help=conversa.titulo,
                             use_container_width=True,
                         ):
                             st.session_state.conversa_ativa_id = conversa.id
@@ -98,8 +99,8 @@ def renderizar_barra_lateral(
                 """
                 <div class="aviso-publico">
                   <span aria-hidden="true">!</span>
-                  <p><strong>Espaço público</strong> — todas as pessoas<br>
-                  veem e podem excluir estas conversas.</p>
+                  <p><strong>Proteja seus dados</strong> — não compartilhe<br>
+                  informações pessoais ou privadas.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -114,7 +115,8 @@ def _dialogo_exclusao(servico: ServicoConversas, conversa: Conversa) -> None:
     )
     st.markdown(
         '<p class="texto-dialogo">Esta conversa é pública. A exclusão afeta todas '
-        "as pessoas, remove todo o histórico e não pode ser desfeita.</p>",
+        "as pessoas, remove o histórico, os arquivos e os dados importados e não "
+        "pode ser desfeita.</p>",
         unsafe_allow_html=True,
     )
     cancelar, confirmar = st.columns(2)
@@ -141,8 +143,8 @@ def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None
                 <svg viewBox="0 0 24 24" fill="none"><path d="M5 6.5h14v9H10l-4 3v-3H5z"/></svg>
               </span>
               <h2>Comece uma nova análise</h2>
-              <p>Em breve você poderá anexar arquivos CSV e fazer perguntas
-              sobre os dados em linguagem natural.</p>
+              <p>Anexe arquivos CSV para preparar os dados desta conversa.
+              Perguntas em linguagem natural serão habilitadas em uma próxima etapa.</p>
             </section>
             """,
             unsafe_allow_html=True,
@@ -164,12 +166,78 @@ def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None
             )
 
 
-def _renderizar_controles_futuros() -> None:
+def _renderizar_importacoes(
+    servico: ServicoImportacoes, conversa: Conversa
+) -> None:
+    importacoes = servico.listar(conversa.id)
+    if not importacoes:
+        return
+    with st.container(key="arquivos_conversa", horizontal=True, gap="small"):
+        for item in importacoes:
+            if item.estado == EstadoImportacao.CONCLUIDA:
+                detalhe = (
+                    f"{item.quantidade_linhas} linhas · {item.quantidade_colunas} colunas"
+                )
+                classe = "concluida"
+            elif item.estado == EstadoImportacao.FALHOU:
+                detalhe = item.erro_publico or "Falha na importação"
+                classe = "falhou"
+            else:
+                detalhe = item.estado.value.capitalize()
+                classe = "processando"
+            with st.container(
+                key=f"chip_arquivo_{classe}_{item.id}", border=True, width=250
+            ):
+                st.markdown(
+                    '<div class="conteudo-chip-arquivo" '
+                    f'title="{escape(detalhe)}">'
+                    '<span class="icone-arquivo" aria-hidden="true">▤</span>'
+                    f'<span><strong>{escape(item.nome_original)}</strong>'
+                    f'<small>{escape(detalhe)}</small></span></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    "×", key=f"excluir_arquivo_{item.id}",
+                    help=f"Excluir {item.nome_original}",
+                ):
+                    try:
+                        servico.excluir(conversa.id, item.id)
+                    except (LookupError, OSError) as erro:
+                        st.session_state.aviso_importacao = (str(erro), "⚠️")
+                    except Exception:
+                        st.session_state.aviso_importacao = (
+                            "Não foi possível excluir o arquivo.", "⚠️"
+                        )
+                    else:
+                        st.session_state.aviso_importacao = (
+                            f"{item.nome_original} foi excluído.", "✅"
+                        )
+                    st.rerun()
+
+
+def _renderizar_controles(
+    servico: ServicoImportacoes, conversa: Conversa
+) -> None:
+    _renderizar_importacoes(servico, conversa)
+
+    aviso = st.session_state.pop("aviso_importacao", None)
+    if aviso:
+        mensagem, icone = aviso
+        st.toast(mensagem, icon=icone)
+
     with st.container(key="composer"):
         anexo, pergunta, envio = st.columns([.45, 8, .45], vertical_alignment="center")
         with anexo:
             with st.container(key="anexar_csv"):
-                st.button("＋", disabled=True, help="Anexar CSV")
+                geracao = st.session_state.get(f"geracao_upload_{conversa.id}", 0)
+                arquivos = st.file_uploader(
+                    "Anexar CSV",
+                    type=["csv"],
+                    accept_multiple_files=True,
+                    key=f"csvs_{conversa.id}_{geracao}",
+                    help="Arquivos UTF-8 ou Windows-1252 de até 1 GB",
+                    label_visibility="collapsed",
+                )
         with pergunta:
             st.text_input(
                 "Pergunta",
@@ -180,9 +248,27 @@ def _renderizar_controles_futuros() -> None:
         with envio:
             with st.container(key="enviar_mensagem"):
                 st.button("↑", disabled=True, help="Enviar")
+
+    if arquivos:
+        conversa_capturada = conversa.id
+        with st.spinner("Importando arquivos..."):
+            resultados = servico.importar_lote(conversa_capturada, list(arquivos))
+        sucessos = sum(resultado.sucesso for resultado in resultados)
+        falhas = len(resultados) - sucessos
+        if falhas:
+            erros = [r.erro for r in resultados if r.erro]
+            resumo = f"{sucessos} importado(s); {falhas} falharam. {erros[0]}"
+            icone = "⚠️"
+        else:
+            resumo = f"{sucessos} arquivo(s) importado(s) com sucesso."
+            icone = "✅"
+        st.session_state.aviso_importacao = (resumo, icone)
+        st.session_state[f"geracao_upload_{conversa.id}"] = geracao + 1
+        st.rerun()
+
     st.markdown(
-        '<div class="legenda-composer">Somente arquivos CSV · anexos e envio serão '
-        "ativados em uma etapa futura.</div>",
+        '<div class="legenda-composer">Somente arquivos CSV · perguntas e envio '
+        "serão ativados em uma etapa futura.</div>",
         unsafe_allow_html=True,
     )
 
@@ -245,7 +331,9 @@ def _renderizar_cabecalho_conversa(
                 st.rerun()
 
 
-def renderizar_pagina(servico: ServicoConversas) -> None:
+def renderizar_pagina(
+    servico: ServicoConversas, importacoes: ServicoImportacoes
+) -> None:
     aplicar_estilos()
     try:
         conversa = inicializar_conexao(st.session_state, servico)
@@ -262,4 +350,4 @@ def renderizar_pagina(servico: ServicoConversas) -> None:
         _renderizar_historico(servico, conversa)
     except Exception:
         st.error("Não foi possível carregar o histórico desta conversa.")
-    _renderizar_controles_futuros()
+    _renderizar_controles(importacoes, conversa)

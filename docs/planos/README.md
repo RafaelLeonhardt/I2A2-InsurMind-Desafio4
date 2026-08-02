@@ -14,4 +14,4 @@ projeto.
 | Plano | Descrição | Estado |
 | --- | --- | --- |
 | [0001](0001-interface-conversacional-com-multiplas-sessoes.md) | Interface conversacional com múltiplas sessões | Planejado |
-
+| [0002](0002-upload-armazenamento-e-importacao-de-csv-por-conversa.md) | Upload, armazenamento e importação de CSV por conversa | Implementado |

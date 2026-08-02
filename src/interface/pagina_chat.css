@@ -206,22 +206,83 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], button, input {
 .mensagem-assistente > span { flex: 0 0 24px; height: 24px; margin-top: 1px; border-radius: 6px; background: var(--accent); }
 .mensagem-assistente > div { max-width: 88%; }
 
+.st-key-arquivos_conversa {
+    position: fixed; z-index: 18;
+    left: calc(272px + (100vw - 272px)/2); bottom: 112px;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 320px), 720px); padding: 2px;
+    overflow-x: auto; scrollbar-width: thin;
+}
+.st-key-arquivos_conversa > [data-testid="stHorizontalBlock"] {
+    flex-wrap: nowrap; align-items: flex-start;
+}
+.st-key-arquivos_conversa [class*="st-key-chip_arquivo_"] {
+    position: relative; width: 250px !important; min-width: 250px;
+    height: 72px; min-height: 72px; max-height: 72px; overflow: hidden;
+    padding: 12px 30px 10px 12px; border-color: var(--border) !important;
+    border-radius: 10px; background: white; color: var(--text-secondary);
+    box-shadow: 0 2px 8px rgba(35,36,31,.04);
+}
+.conteudo-chip-arquivo { display: flex; align-items: center; gap: 8px; }
+.conteudo-chip-arquivo .icone-arquivo { color: var(--accent); font-size: 18px; }
+.conteudo-chip-arquivo > span:last-child { min-width: 0; }
+.conteudo-chip-arquivo strong, .conteudo-chip-arquivo small {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conteudo-chip-arquivo strong { color: var(--text-primary); font-size: 12px; font-weight: 600; }
+.conteudo-chip-arquivo small { margin-top: 1px; font-size: 10.5px; }
+.st-key-arquivos_conversa [class*="st-key-chip_arquivo_falhou"] {
+    border-color: #E8C8BE !important; background: var(--danger-tint);
+}
+.st-key-arquivos_conversa [class*="st-key-chip_arquivo_falhou"] .icone-arquivo { color: var(--danger); }
+.st-key-arquivos_conversa [class*="st-key-excluir_arquivo_"] {
+    position: absolute; top: 3px; right: 4px;
+}
+.st-key-arquivos_conversa [class*="st-key-excluir_arquivo_"] button {
+    width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0;
+    border: 0; border-radius: 50%; background: transparent;
+    color: var(--text-tertiary); font-size: 18px; line-height: 1; box-shadow: none;
+}
+.st-key-arquivos_conversa [class*="st-key-excluir_arquivo_"] button:hover {
+    background: var(--danger-tint); color: var(--danger);
+}
+
 .st-key-composer {
     position: fixed; z-index: 20; left: calc(272px + (100vw - 272px)/2);
     bottom: 43px; transform: translateX(-50%); width: min(calc(100vw - 320px), 720px);
     padding: 7px 10px 7px 14px; border: 1px solid var(--border);
-    border-radius: 26px; background: var(--bg-sidebar); opacity: .75;
+    border-radius: 26px; background: var(--bg-sidebar);
 }
 .st-key-composer [data-testid="stHorizontalBlock"] { align-items: center; gap: 7px; }
 .st-key-composer [data-testid="stTextInputRootElement"] { border: 0; background: transparent; box-shadow: none; }
 .st-key-composer input { font-size: 14px; -webkit-text-fill-color: var(--text-tertiary); }
-.st-key-anexar_csv button, .st-key-enviar_mensagem button {
+.st-key-enviar_mensagem button {
     width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0;
     border-radius: 50%; box-shadow: none;
 }
-.st-key-anexar_csv button { border: 1px solid var(--border-strong); background: white; color: var(--text-secondary); font-size: 19px; }
 .st-key-enviar_mensagem button { border: 0; background: #C9C6BC; color: white; font-size: 18px; }
 .st-key-composer button:disabled { opacity: 1; }
+.st-key-composer [data-testid="stTextInput"] { opacity: .75; }
+.st-key-anexar_csv [data-testid="stFileUploader"] { width: 32px; height: 32px; }
+.st-key-anexar_csv [data-testid="stFileUploader"] > label { display: none; }
+.st-key-anexar_csv [data-testid="stFileUploaderDropzone"] {
+    position: relative; display: block; width: 32px; min-width: 32px;
+    height: 32px; min-height: 32px; padding: 0; overflow: hidden;
+    border: 1px solid var(--border-strong); border-radius: 50%;
+    background: white; cursor: pointer;
+}
+.st-key-anexar_csv [data-testid="stFileUploaderDropzone"]::after {
+    content: "+"; position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--text-secondary); font-size: 21px; font-weight: 300; line-height: 1;
+    pointer-events: none;
+}
+.st-key-anexar_csv [data-testid="stFileUploaderDropzone"] > div,
+.st-key-anexar_csv [data-testid="stFileUploaderDropzoneInstructions"],
+.st-key-anexar_csv [data-testid="stFileUploaderDropzone"] button {
+    position: absolute; inset: 0; width: 32px; min-width: 32px; height: 32px;
+    padding: 0; border: 0; opacity: 0; cursor: pointer;
+}
+.st-key-anexar_csv [data-testid="stFileUploaderFile"] { display: none; }
 .legenda-composer {
     position: fixed; z-index: 19; left: calc(272px + (100vw - 272px)/2);
     bottom: 20px; transform: translateX(-50%); width: min(calc(100vw - 320px), 720px);
@@ -241,4 +302,5 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], button, input {
     .bloco-inicial { margin-top: 18vh; }
     .st-key-composer { left: 50%; bottom: 43px; width: calc(100vw - 32px); }
     .legenda-composer { left: 50%; width: calc(100vw - 32px); }
+    .st-key-arquivos_conversa { left: 50%; width: calc(100vw - 32px); }
 }

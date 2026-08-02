@@ -1,13 +1,12 @@
 # Desafio 4 — Consulta Inteligente de Arquivos CSV
 
 Protótipo de uma interface conversacional para análise de notas fiscais. A etapa
-atual permite criar, selecionar, recuperar e excluir múltiplas conversas
-persistidas em DuckDB.
+atual permite criar, selecionar, recuperar e excluir múltiplas conversas e
+importar arquivos CSV isolados por conversa, com catálogo persistido em DuckDB.
 
-As conversas são públicas e globais: todas as pessoas conectadas enxergam e
-podem excluir o mesmo conteúdo. Não use dados sensíveis. Upload de CSV, envio de
-mensagens e execução do agente aparecem apenas como controles desabilitados e
-serão integrados em uma etapa futura.
+As conversas e seus arquivos são públicos e globais: todas as pessoas conectadas
+enxergam e podem excluir o mesmo conteúdo. Não use dados sensíveis. O envio de
+mensagens e a execução do agente permanecem desabilitados.
 
 ## Stack
 
@@ -35,13 +34,24 @@ cp .env.example .env  # preencher OPENAI_API_KEY; Claude é a alternativa
 streamlit run app.py
 ```
 
-Ao abrir uma nova conexão, a aplicação cria uma conversa vazia. Use a barra
-lateral redimensionável para iniciar ou alternar conversas. A exclusão solicita
-confirmação, remove também o histórico relacionado e, se necessário, cria uma
-nova conversa vazia.
+Ao abrir uma nova conexão, a aplicação seleciona a conversa atualizada mais
+recentemente e cria uma conversa vazia somente quando nenhuma existe. Use a
+barra lateral para iniciar ou alternar conversas. A exclusão solicita confirmação
+e remove também histórico, arquivos originais, Parquets e tabelas relacionados.
 
-O código de ingestão e do agente permanece no projeto, mas não é acionado pela
-interface nesta etapa.
+O seletor aceita vários arquivos `.csv`, codificados em UTF-8 (com ou sem BOM)
+ou Windows-1252, separados por vírgula ou ponto e vírgula. Cada arquivo deve ter cabeçalho, ao
+menos uma coluna e uma linha de dados. O limite padrão é 1 GB por arquivo e
+pode ser alterado com `MAX_CSV_UPLOAD_BYTES` (em bytes). O botão **+** dentro do
+composer abre a seleção e a importação começa assim que os arquivos são escolhidos.
+Cada item importado aparece acima do composer e pode ser removido pelo botão `×`;
+a exclusão também remove sua tabela, o original e a cópia Parquet.
+
+Os originais ficam em `data/raw/<conversa>/<importacao>/arquivo.csv`; as cópias
+Parquet ficam em `data/processed/<conversa>/`. Esses diretórios e o banco local
+são dados de execução ignorados pelo Git. O esquema interno evolui por migrations
+versionadas em `src/data/migrations/`. O fluxo ZIP legado e o código do agente
+continuam no projeto, mas não são acionados por essa interface.
 
 ## Testes
 

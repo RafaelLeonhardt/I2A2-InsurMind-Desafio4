@@ -13,6 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DATA_DIR = BASE_DIR / "data" / "raw"
 PROCESSED_DATA_DIR = BASE_DIR / "data" / "processed"
 DUCKDB_PATH = PROCESSED_DATA_DIR / "warehouse.duckdb"
+MAX_CSV_UPLOAD_BYTES = int(os.getenv("MAX_CSV_UPLOAD_BYTES", str(1024**3)))
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,10 @@ from __future__ import annotations
 
 from src.conversas.modelos import Conversa, Mensagem
 from src.data.repositorio_conversas import RepositorioConversas
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.importacoes.servico_importacoes import ServicoImportacoes
 
 
 TITULO_INICIAL = "Nova conversa"
@@ -10,8 +14,10 @@ LIMITE_TITULO = 120
 
 
 class ServicoConversas:
-    def __init__(self, repositorio: RepositorioConversas):
+    def __init__(self, repositorio: RepositorioConversas, importacoes: ServicoImportacoes | None = None):
         self._repositorio = repositorio
+        self._importacoes = importacoes
+        # Mantém compatibilidade para consumidores fora da composição principal.
         self._repositorio.inicializar()
 
     def criar(self) -> Conversa:
@@ -50,5 +56,10 @@ class ServicoConversas:
 
     def excluir_e_selecionar(self, conversa_id: str) -> Conversa:
         """Exclui a conversa e sempre devolve uma próxima seleção válida."""
-        self._repositorio.excluir(conversa_id)
+        if self._importacoes is not None:
+            pendencias = self._importacoes.excluir_recursos(conversa_id)
+            if pendencias:
+                raise OSError("A conversa foi excluída, mas alguns arquivos exigem limpeza.")
+        else:
+            self._repositorio.excluir(conversa_id)
         return self.garantir_selecao(None)

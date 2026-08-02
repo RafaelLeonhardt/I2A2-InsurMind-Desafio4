@@ -17,37 +17,9 @@ class RepositorioConversas:
         self._store = store
 
     def inicializar(self) -> None:
-        """Cria estruturas internas de forma idempotente."""
-        self._store.execute("CREATE SCHEMA IF NOT EXISTS app")
-        self._store.execute(
-            """
-            CREATE TABLE IF NOT EXISTS app.conversas (
-                id VARCHAR PRIMARY KEY,
-                titulo VARCHAR NOT NULL,
-                criada_em TIMESTAMP NOT NULL,
-                atualizada_em TIMESTAMP NOT NULL
-            )
-            """
-        )
-        self._store.execute(
-            """
-            CREATE TABLE IF NOT EXISTS app.mensagens (
-                id VARCHAR PRIMARY KEY,
-                conversa_id VARCHAR NOT NULL,
-                papel VARCHAR NOT NULL,
-                conteudo VARCHAR NOT NULL,
-                criada_em TIMESTAMP NOT NULL
-            )
-            """
-        )
-        self._store.execute(
-            "CREATE INDEX IF NOT EXISTS idx_conversas_atualizacao "
-            "ON app.conversas(atualizada_em)"
-        )
-        self._store.execute(
-            "CREATE INDEX IF NOT EXISTS idx_mensagens_conversa "
-            "ON app.mensagens(conversa_id, criada_em)"
-        )
+        """Compatibilidade: delega a evolução ao executor central de migrations."""
+        from src.data.migrations import inicializar_banco
+        inicializar_banco(self._store)
 
     def criar(self, titulo: str) -> Conversa:
         # DuckDB armazena os instantes em UTC sem depender do fuso do processo.

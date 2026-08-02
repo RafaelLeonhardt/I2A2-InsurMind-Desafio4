@@ -37,6 +37,28 @@ def test_listagem_ordena_por_atualizacao_mais_recente(tmp_path):
     assert [c.id for c in servico.listar()] == [primeira.id, segunda.id]
 
 
+def test_renomeia_conversa_e_normaliza_espacos(tmp_path):
+    _, _, servico = _criar_contexto(tmp_path)
+    conversa = servico.criar()
+
+    renomeada = servico.renomear(conversa.id, "  Análise de sinistros  ")
+
+    assert renomeada.titulo == "Análise de sinistros"
+    assert servico.obter(conversa.id) == renomeada
+
+
+def test_renomear_rejeita_titulo_vazio(tmp_path):
+    _, _, servico = _criar_contexto(tmp_path)
+    conversa = servico.criar()
+
+    try:
+        servico.renomear(conversa.id, "   ")
+    except ValueError as erro:
+        assert str(erro) == "Informe um título para a conversa."
+    else:
+        raise AssertionError("Título vazio deveria ser rejeitado")
+
+
 def test_exclusao_remove_mensagens_e_seleciona_conversa_restante(tmp_path):
     store, repositorio, servico = _criar_contexto(tmp_path)
     excluida = servico.criar()
@@ -69,7 +91,7 @@ def test_exclusao_da_ultima_conversa_cria_outra(tmp_path):
     assert len(servico.listar()) == 1
 
 
-def test_conexao_cria_uma_conversa_apenas_na_primeira_execucao(tmp_path):
+def test_conexao_cria_primeira_conversa_quando_repositorio_esta_vazio(tmp_path):
     _, _, servico = _criar_contexto(tmp_path)
     estado = {}
 
@@ -78,6 +100,23 @@ def test_conexao_cria_uma_conversa_apenas_na_primeira_execucao(tmp_path):
 
     assert primeira == segunda
     assert len(servico.listar()) == 1
+
+
+def test_nova_conexao_seleciona_conversa_mais_recente_existente(tmp_path):
+    store, _, servico = _criar_contexto(tmp_path)
+    antiga = servico.criar()
+    recente = servico.criar()
+    store.execute(
+        "UPDATE app.conversas SET atualizada_em = ? WHERE id = ?",
+        (datetime(2030, 1, 1), recente.id),
+    )
+    estado = {}
+
+    selecionada = inicializar_conexao(estado, servico)
+
+    assert selecionada.id == recente.id
+    assert estado["conversa_ativa_id"] == recente.id
+    assert [conversa.id for conversa in servico.listar()] == [recente.id, antiga.id]
 
 
 def test_conexao_recupera_selecao_excluida_por_outra_conexao(tmp_path):

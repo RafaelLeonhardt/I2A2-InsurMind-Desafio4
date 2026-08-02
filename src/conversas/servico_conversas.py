@@ -6,6 +6,7 @@ from src.data.repositorio_conversas import RepositorioConversas
 
 
 TITULO_INICIAL = "Nova conversa"
+LIMITE_TITULO = 120
 
 
 class ServicoConversas:
@@ -24,6 +25,19 @@ class ServicoConversas:
 
     def obter_mensagens(self, conversa_id: str) -> list[Mensagem]:
         return self._repositorio.listar_mensagens(conversa_id)
+
+    def renomear(self, conversa_id: str, titulo: str) -> Conversa:
+        """Valida e persiste um novo título para a conversa."""
+        titulo_normalizado = titulo.strip()
+        if not titulo_normalizado:
+            raise ValueError("Informe um título para a conversa.")
+        if len(titulo_normalizado) > LIMITE_TITULO:
+            raise ValueError(f"O título deve ter no máximo {LIMITE_TITULO} caracteres.")
+
+        conversa = self._repositorio.renomear(conversa_id, titulo_normalizado)
+        if conversa is None:
+            raise LookupError("A conversa não existe mais.")
+        return conversa
 
     def garantir_selecao(self, conversa_id: str | None) -> Conversa:
         """Mantém a seleção existente ou escolhe/cria uma conversa válida."""

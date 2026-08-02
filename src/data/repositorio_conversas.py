@@ -74,6 +74,15 @@ class RepositorioConversas:
         )
         return Conversa(*linhas[0]) if linhas else None
 
+    def renomear(self, conversa_id: str, titulo: str) -> Conversa | None:
+        """Atualiza o título e a data de ordenação de uma conversa existente."""
+        agora = datetime.now(timezone.utc).replace(tzinfo=None)
+        self._store.execute(
+            "UPDATE app.conversas SET titulo = ?, atualizada_em = ? WHERE id = ?",
+            (titulo, agora, conversa_id),
+        )
+        return self.buscar(conversa_id)
+
     def listar_mensagens(self, conversa_id: str) -> list[Mensagem]:
         linhas = self._store.fetch_all(
             "SELECT id, conversa_id, papel, conteudo, criada_em "

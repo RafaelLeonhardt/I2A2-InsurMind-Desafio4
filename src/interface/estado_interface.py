@@ -11,9 +11,9 @@ from src.conversas.servico_conversas import ServicoConversas
 def inicializar_conexao(
     estado: MutableMapping[str, Any], servico: ServicoConversas
 ) -> Conversa:
-    """Cria uma conversa uma única vez por conexão e revalida sua seleção."""
+    """Seleciona a conversa mais recente na primeira conexão e revalida a seleção."""
     if not estado.get("conexao_inicializada"):
-        conversa = servico.criar()
+        conversa = servico.garantir_selecao(None)
         estado["conversa_ativa_id"] = conversa.id
         estado["conexao_inicializada"] = True
         return conversa

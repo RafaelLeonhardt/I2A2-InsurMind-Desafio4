@@ -9,8 +9,8 @@ from src.data.store import DuckDBStore
 from src.interface.pagina_chat import renderizar_pagina
 
 st.set_page_config(
-    page_title="Notas em diálogo",
-    page_icon="💬",
+    page_title="Segur.AI - I2A2 Desafio 4",
+    page_icon="📄",
     layout="wide",
     initial_sidebar_state="expanded",
 )

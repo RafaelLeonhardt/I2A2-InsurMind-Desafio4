@@ -160,7 +160,9 @@ ser arrastada para alterar a largura. Ela conterá:
 
 ### Área principal
 
-O cabeçalho apresentará o título da sessão e a ação de exclusão. A região de
+O cabeçalho apresentará o título da sessão e sua edição inline, com ações para
+salvar ou cancelar. A exclusão ficará disponível exclusivamente na lista de
+conversas da barra lateral. A região de
 conteúdo apresentará mensagens persistidas quando existirem ou um estado inicial
 com instruções breves quando estiver vazia.
 

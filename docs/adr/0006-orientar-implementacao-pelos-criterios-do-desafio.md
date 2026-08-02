@@ -138,4 +138,4 @@ complexa, incompleta ou desalinhada com o objetivo educacional do desafio.
 - Orienta a aplicação das escolhas de agentes do
   [ADR 0003](0003-adotar-langchain-e-langgraph.md).
 - Orienta a avaliação das integrações de LLM definidas pelo
-  [ADR 0005](0005-adotar-claude-com-openai-como-alternativa.md).
+  [ADR 0005](0005-adotar-openai-com-claude-como-alternativa.md).

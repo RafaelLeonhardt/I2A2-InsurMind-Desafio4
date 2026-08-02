@@ -1,9 +1,13 @@
 # Desafio 4 — Consulta Inteligente de Arquivos CSV
 
-Interface para consulta em linguagem natural de dados de notas fiscais
-(cabeçalho e itens) carregados via upload de um arquivo ZIP contendo CSVs.
-O foco do desafio é a arquitetura de agentes (LangGraph + tools sobre um
-data warehouse DuckDB), não a estética da interface.
+Protótipo de uma interface conversacional para análise de notas fiscais. A etapa
+atual permite criar, selecionar, recuperar e excluir múltiplas conversas
+persistidas em DuckDB.
+
+As conversas são públicas e globais: todas as pessoas conectadas enxergam e
+podem excluir o mesmo conteúdo. Não use dados sensíveis. Upload de CSV, envio de
+mensagens e execução do agente aparecem apenas como controles desabilitados e
+serão integrados em uma etapa futura.
 
 ## Stack
 
@@ -11,7 +15,8 @@ data warehouse DuckDB), não a estética da interface.
 - Streamlit (interface)
 - Pandas / DuckDB / Parquet (dados)
 - LangGraph + LangChain (agente e tools)
-- OpenAI (LLM)
+- OpenAI (LLM principal)
+- Anthropic Claude (LLM secundário)
 - Plotly (gráficos)
 - python-dotenv (credenciais)
 
@@ -21,7 +26,7 @@ data warehouse DuckDB), não a estética da interface.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env  # preencher OPENAI_API_KEY
+cp .env.example .env  # preencher OPENAI_API_KEY; Claude é a alternativa
 ```
 
 ## Rodando
@@ -30,9 +35,13 @@ cp .env.example .env  # preencher OPENAI_API_KEY
 streamlit run app.py
 ```
 
-Faça upload de um ZIP contendo os CSVs de notas fiscais (e, opcionalmente,
-um CSV de dicionário de dados — cada CSV vira uma tabela no DuckDB) e
-converse com o agente sobre os dados.
+Ao abrir uma nova conexão, a aplicação cria uma conversa vazia. Use a barra
+lateral redimensionável para iniciar ou alternar conversas. A exclusão solicita
+confirmação, remove também o histórico relacionado e, se necessário, cria uma
+nova conversa vazia.
+
+O código de ingestão e do agente permanece no projeto, mas não é acionado pela
+interface nesta etapa.
 
 ## Testes
 

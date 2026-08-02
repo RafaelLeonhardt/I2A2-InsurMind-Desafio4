@@ -18,7 +18,7 @@ código.
 | [0002](0002-documentar-artefatos-de-forma-didatica.md) | Documentar os artefatos de forma didática e acessível | Aceita |
 | [0003](0003-adotar-langchain-e-langgraph.md) | Adotar LangChain e LangGraph para a solução com agentes | Aceita |
 | [0004](0004-adotar-python.md) | Adotar Python como linguagem de programação | Aceita |
-| [0005](0005-adotar-claude-com-openai-como-alternativa.md) | Adotar Claude como LLM principal e OpenAI como alternativa | Aceita |
+| [0005](0005-adotar-openai-com-claude-como-alternativa.md) | Adotar OpenAI como LLM principal e Claude como alternativa | Aceita |
 | [0006](0006-orientar-implementacao-pelos-criterios-do-desafio.md) | Orientar toda implementação pelos critérios de avaliação do desafio | Aceita |
 | [0007](0007-adotar-boas-praticas-de-engenharia.md) | Adotar boas práticas de engenharia na solução | Aceita |
 | [0008](0008-adotar-streamlit-com-interface-conversacional.md) | Adotar Streamlit com uma experiência de usuário conversacional | Aceita |

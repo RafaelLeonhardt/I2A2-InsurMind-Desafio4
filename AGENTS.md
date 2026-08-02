@@ -149,6 +149,9 @@ não fazem parte do código-fonte.
 - `OPENAI_MODEL` pode ser configurado pelo arquivo `.env` e tem `gpt-4o-mini`
   como valor padrão. Não fixe um nome de modelo diretamente no código ao
   adicionar chamadas ao LLM.
+- OpenAI é o provedor principal de LLM. Anthropic Claude é o provedor
+  secundário e utiliza `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` quando essa
+  alternativa for habilitada.
 
 ## Verificação das alterações
 

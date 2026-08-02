@@ -1,4 +1,4 @@
-# ADR 0005 — Adotar Claude como LLM principal e OpenAI como alternativa
+# ADR 0005 — Adotar OpenAI como LLM principal e Claude como alternativa
 
 - **Estado:** aceita
 - **Data:** 1º de agosto de 2026
@@ -18,9 +18,9 @@ complexidade sem garantir benefício para o escopo atual.
 
 ## Decisão
 
-Os modelos Claude, fornecidos pela Anthropic, serão a opção principal para as
-integrações com LLM. Os modelos fornecidos pela OpenAI serão mantidos como opção
-alternativa.
+Os modelos fornecidos pela OpenAI serão a opção principal para as integrações
+com LLM. Os modelos Claude, fornecidos pela Anthropic, serão mantidos como opção
+secundária.
 
 O provedor e o modelo deverão ser selecionáveis por configuração, sem exigir
 alterações nas regras de negócio ou no fluxo principal do agente. A integração
@@ -30,9 +30,9 @@ camada própria.
 
 O uso da alternativa poderá ocorrer em situações como:
 
-- indisponibilidade ou limitação temporária do provedor principal;
+- indisponibilidade ou limitação temporária da OpenAI;
 - comparação de qualidade, latência ou custo;
-- necessidade de um recurso disponível somente no provedor alternativo;
+- necessidade de um recurso disponível somente nos modelos Claude;
 - testes de compatibilidade e prevenção de dependência excessiva de um único
   fornecedor.
 
@@ -42,9 +42,9 @@ de uma mudança em ambiente de uso real.
 
 ## Alternativas consideradas
 
-- Utilizar apenas modelos Claude, simplificando a configuração, mas criando
+- Utilizar apenas modelos da OpenAI, simplificando a configuração, mas criando
   maior dependência de um único fornecedor.
-- Utilizar apenas modelos da OpenAI, com a mesma limitação de dependência.
+- Adotar Claude como provedor principal, mantendo a OpenAI como alternativa.
 - Escolher dinamicamente entre vários provedores em cada solicitação, o que
   adicionaria regras de roteamento, observabilidade e custos operacionais que
   não são necessários neste momento.
@@ -60,6 +60,7 @@ de uma mudança em ambiente de uso real.
 - A alternativa reduz o risco de interrupção ou bloqueio por dependência de um
   único fornecedor.
 - É possível comparar resultados e custos sem reescrever as regras de negócio.
+- A implementação atual do agente com OpenAI permanece alinhada à arquitetura.
 - A separação da integração facilita futuras mudanças de modelo ou provedor.
 
 ### Custos e cuidados

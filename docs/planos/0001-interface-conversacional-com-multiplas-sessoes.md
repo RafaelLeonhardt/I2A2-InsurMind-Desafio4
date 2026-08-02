@@ -1,6 +1,6 @@
 # Plano 0001 — Interface conversacional com múltiplas sessões
 
-- **Estado:** planejado
+- **Estado:** implementado
 - **Data:** 1º de agosto de 2026
 - **Tecnologia de interface:** Streamlit
 
@@ -339,21 +339,21 @@ conexões.
 
 ## Critérios de aceite
 
-- [ ] Uma nova conexão cria e persiste exatamente uma sessão.
-- [ ] Reruns da mesma conexão não criam novas sessões automaticamente.
-- [ ] O botão `Nova conversa` cria, persiste e seleciona uma sessão.
-- [ ] Todas as conexões visualizam a mesma lista global de sessões.
-- [ ] A sessão ativa aparece destacada na barra lateral.
-- [ ] A seleção carrega somente o histórico associado à sessão escolhida.
-- [ ] A barra lateral pode ser redimensionada por arraste.
-- [ ] A exclusão exige confirmação e comunica seu efeito global.
-- [ ] A exclusão remove a sessão e os registros associados em uma transação.
-- [ ] A interface se recupera quando outra conexão exclui a sessão ativa.
-- [ ] A exclusão da última sessão resulta em uma nova sessão vazia.
-- [ ] Upload de CSV e envio de mensagens aparecem apenas como controles
+- [x] Uma nova conexão cria e persiste exatamente uma sessão.
+- [x] Reruns da mesma conexão não criam novas sessões automaticamente.
+- [x] O botão `Nova conversa` cria, persiste e seleciona uma sessão.
+- [x] Todas as conexões visualizam a mesma lista global de sessões.
+- [x] A sessão ativa aparece destacada na barra lateral.
+- [x] A seleção carrega somente o histórico associado à sessão escolhida.
+- [x] A barra lateral pode ser redimensionada por arraste.
+- [x] A exclusão exige confirmação e comunica seu efeito global.
+- [x] A exclusão remove a sessão e os registros associados em uma transação.
+- [x] A interface se recupera quando outra conexão exclui a sessão ativa.
+- [x] A exclusão da última sessão resulta em uma nova sessão vazia.
+- [x] Upload de CSV e envio de mensagens aparecem apenas como controles
   desabilitados.
-- [ ] Nenhum fluxo de ingestão, agente ou LLM é executado nesta etapa.
-- [ ] A documentação explica as limitações de privacidade da aplicação pública.
+- [x] Nenhum fluxo de ingestão, agente ou LLM é executado nesta etapa.
+- [x] A documentação explica as limitações de privacidade da aplicação pública.
 
 ## Riscos e cuidados
 

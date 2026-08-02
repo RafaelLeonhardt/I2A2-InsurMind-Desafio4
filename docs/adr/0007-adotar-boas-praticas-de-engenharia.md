@@ -157,6 +157,6 @@ aplicada continuamente e adequada ao tamanho do desafio.
 - Organiza os componentes adotados no
   [ADR 0003](0003-adotar-langchain-e-langgraph.md).
 - Protege as credenciais necessárias às integrações definidas no
-  [ADR 0005](0005-adotar-claude-com-openai-como-alternativa.md).
+  [ADR 0005](0005-adotar-openai-com-claude-como-alternativa.md).
 - Apoia diretamente os critérios de avaliação registrados no
   [ADR 0006](0006-orientar-implementacao-pelos-criterios-do-desafio.md).

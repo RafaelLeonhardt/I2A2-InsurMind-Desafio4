@@ -1,8 +1,9 @@
-"""DuckDB-backed warehouse for CSVs uploaded by the user.
+"""Acesso serializado ao DuckDB e às tabelas importadas.
 
-Every ingested CSV becomes a DuckDB table (and a Parquet copy on disk).
-The agent's SQL tool queries this store directly, so table/column names
-surfaced here must match what gets registered by `ingest.py`.
+A interface atual cataloga cada CSV por conversa e cria uma tabela física e uma
+cópia Parquet exclusivas. O fluxo ZIP de ``ingest.py`` continua disponível só
+para compatibilidade. Repositórios e ferramentas usam esta classe para não
+expor a conexão bruta fora da camada de dados.
 """
 from __future__ import annotations
 

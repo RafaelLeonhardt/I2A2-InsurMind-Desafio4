@@ -1,6 +1,6 @@
 # Plano 0005 — Conclusão da interface de conversação e apresentação (EP05)
 
-- **Estado:** planejado
+- **Estado:** implementado; rodada visual manual documentada e pendente
 - **Data:** 2 de agosto de 2026
 - **Épico:** EP05 — Interface de Conversação e Apresentação
 - **Dependências:** planos 0001 e 0002 implementados; base conversacional do
@@ -169,3 +169,13 @@ Verificar em tela larga e estreita:
 O EP05 ficará demonstrável de ponta a ponta no Streamlit: envio dos dados,
 pergunta em linguagem natural e apresentação clara de texto, tabelas e gráficos,
 com estados coerentes e sem mistura entre conversas.
+
+## Revisão da execução
+
+Implementado em 2 de agosto de 2026: conteúdo dos estados vazios, decisões de
+apresentação isoladas e testadas, chaves transitórias por conversa, invalidação
+de figuras ao iniciar nova pergunta, aviso de transitoriedade, atualização do
+guia visual e roteiro manual. A aplicação iniciou e respondeu no endpoint de
+saúde; a inspeção visual interativa e os cenários com provedor real permanecem
+na matriz de `docs/roteiro-demonstracao.md`, pois dependem de navegador e
+credenciais do ambiente de aceite.

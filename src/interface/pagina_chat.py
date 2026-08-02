@@ -15,7 +15,12 @@ from src.agent.provedores import disponibilidade_provedores, nome_provedor
 from src.conversas.modelos import Conversa, ProvedorLLM
 from src.conversas.servico_conversas import ServicoConversas
 from src.consultas.servico_consultas import ErroConsulta, ServicoConsultas
-from src.interface.estado_interface import inicializar_conexao
+from src.interface.estado_interface import (
+    chave_transitoria,
+    composer_habilitado,
+    inicializar_conexao,
+    orientacao_estado_vazio,
+)
 from src.importacoes.modelos import EstadoImportacao
 from src.importacoes.servico_importacoes import ServicoImportacoes
 
@@ -175,19 +180,23 @@ def _dialogo_exclusao(servico: ServicoConversas, conversa: Conversa) -> None:
                 st.error("Não foi possível excluir a conversa. Tente novamente.")
 
 
-def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None:
+def _renderizar_historico(
+    servico: ServicoConversas,
+    importacoes: ServicoImportacoes,
+    conversa: Conversa,
+) -> None:
     """Renderiza mensagens em uma região rolável separada do composer."""
     mensagens = servico.obter_mensagens(conversa.id)
     if not mensagens:
+        titulo, orientacao = orientacao_estado_vazio(importacoes.listar(conversa.id))
         st.markdown(
-            """
+            f"""
             <section class="bloco-inicial">
               <span class="icone-vazio" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M5 6.5h14v9H10l-4 3v-3H5z"/></svg>
               </span>
-              <h2>Comece uma nova análise</h2>
-              <p>Anexe arquivos CSV para preparar os dados desta conversa.
-              Perguntas em linguagem natural serão habilitadas em uma próxima etapa.</p>
+              <h2>{escape(titulo)}</h2>
+              <p>{escape(orientacao)}</p>
             </section>
             """,
             unsafe_allow_html=True,
@@ -205,9 +214,14 @@ def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None
             with st.chat_message("assistant"):
                 st.markdown(mensagem.conteudo)
 
-    figuras = st.session_state.get(f"figuras_{conversa.id}", ())
+    figuras = st.session_state.get(chave_transitoria("figuras", conversa.id), ())
     for figura in figuras:
         st.plotly_chart(figura, use_container_width=True)
+    if figuras:
+        st.caption(
+            "Gráfico desta execução. O texto fica no histórico, mas o gráfico não "
+            "é reconstruído após reiniciar a aplicação."
+        )
 
 
 def _renderizar_importacoes(
@@ -247,13 +261,19 @@ def _renderizar_importacoes(
                     try:
                         servico.excluir(conversa.id, item.id)
                     except (LookupError, OSError) as erro:
-                        st.session_state.aviso_importacao = (str(erro), "⚠️")
+                        st.session_state[
+                            chave_transitoria("aviso_importacao", conversa.id)
+                        ] = (str(erro), "⚠️")
                     except Exception:
-                        st.session_state.aviso_importacao = (
+                        st.session_state[
+                            chave_transitoria("aviso_importacao", conversa.id)
+                        ] = (
                             "Não foi possível excluir o arquivo.", "⚠️"
                         )
                     else:
-                        st.session_state.aviso_importacao = (
+                        st.session_state[
+                            chave_transitoria("aviso_importacao", conversa.id)
+                        ] = (
                             f"{item.nome_original} foi excluído.", "✅"
                         )
                     st.rerun()
@@ -267,16 +287,16 @@ def _renderizar_controles(
 ) -> None:
     _renderizar_importacoes(servico, conversa)
 
-    aviso = st.session_state.pop("aviso_importacao", None)
+    chave_aviso_importacao = chave_transitoria("aviso_importacao", conversa.id)
+    aviso = st.session_state.pop(chave_aviso_importacao, None)
     if aviso:
         mensagem, icone = aviso
         st.toast(mensagem, icon=icone)
 
-    concluidas = [
-        item for item in servico.listar(conversa.id)
-        if item.estado == EstadoImportacao.CONCLUIDA
-    ]
-    executando = st.session_state.get("consulta_em_andamento") == conversa.id
+    itens_importados = servico.listar(conversa.id)
+    chave_consulta = chave_transitoria("consulta_em_andamento", conversa.id)
+    executando = bool(st.session_state.get(chave_consulta))
+    habilitado = composer_habilitado(itens_importados, executando)
     with st.container(key="composer"):
         anexo, pergunta = st.columns([.55, 8], vertical_alignment="center")
         with anexo:
@@ -297,14 +317,14 @@ def _renderizar_controles(
                 with campo:
                     texto_pergunta = st.text_input(
                         "Pergunta",
-                        placeholder=("Pergunte sobre seus dados..." if concluidas
+                        placeholder=("Pergunte sobre seus dados..." if habilitado
                                      else "Anexe um CSV para começar"),
-                        disabled=not concluidas or executando,
+                        disabled=not habilitado,
                         label_visibility="collapsed",
                     )
                 with envio:
                     enviar = st.form_submit_button(
-                        "↑", disabled=not concluidas or executando, help="Enviar"
+                        "↑", disabled=not habilitado, help="Enviar"
                     )
 
     if arquivos:
@@ -320,13 +340,18 @@ def _renderizar_controles(
         else:
             resumo = f"{sucessos} arquivo(s) importado(s) com sucesso."
             icone = "✅"
-        st.session_state.aviso_importacao = (resumo, icone)
+        st.session_state[chave_aviso_importacao] = (resumo, icone)
         st.session_state[f"geracao_upload_{conversa.id}"] = geracao + 1
         st.rerun()
 
     if enviar:
         conversa_capturada = conversa.id
-        st.session_state.consulta_em_andamento = conversa_capturada
+        chave_figuras = chave_transitoria("figuras", conversa_capturada)
+        chave_aviso_consulta = chave_transitoria("aviso_consulta", conversa_capturada)
+        st.session_state[chave_consulta] = True
+        # Uma nova pergunta invalida a visualização anterior imediatamente. Isso
+        # impede que ela apareça abaixo de uma pergunta que falhou ou de outro contexto.
+        st.session_state.pop(chave_figuras, None)
         try:
             with area_execucao.container():
                 st.markdown(
@@ -374,19 +399,21 @@ def _renderizar_controles(
                             expanded=False,
                         )
         except ErroConsulta as erro:
-            st.session_state.aviso_consulta = str(erro)
+            st.session_state[chave_aviso_consulta] = str(erro)
         except Exception:
-            st.session_state.aviso_consulta = (
+            st.session_state[chave_aviso_consulta] = (
                 "Não foi possível concluir a análise. Tente novamente."
             )
         else:
-            st.session_state[f"figuras_{conversa_capturada}"] = resultado.figuras
+            st.session_state[chave_figuras] = resultado.figuras
             st.session_state[f"geracao_pergunta_{conversa_capturada}"] = geracao_pergunta + 1
         finally:
-            st.session_state.pop("consulta_em_andamento", None)
+            st.session_state.pop(chave_consulta, None)
         st.rerun()
 
-    aviso_consulta = st.session_state.pop("aviso_consulta", None)
+    aviso_consulta = st.session_state.pop(
+        chave_transitoria("aviso_consulta", conversa.id), None
+    )
     if aviso_consulta:
         st.error(aviso_consulta)
 
@@ -507,7 +534,7 @@ def renderizar_pagina(
             key=f"historico_mensagens_{conversa.id}",
             border=False,
         ):
-            _renderizar_historico(servico, conversa)
+            _renderizar_historico(servico, importacoes, conversa)
             area_execucao = st.empty()
     except Exception:
         logger.exception(

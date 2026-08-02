@@ -1,151 +1,65 @@
-# Instruções de UI — Interface conversacional (Streamlit)
+# Guia visual — interface conversacional vigente
 
-Guia visual para implementar a interface descrita no plano `0001` com uma
-estética próxima ao ChatGPT/Claude: neutra, compacta, sem cores saturadas.
-Aplicar via `st.markdown(..., unsafe_allow_html=True)` com CSS customizado,
-mantendo toda a lógica de estado, sessões e persistência já definida no plano.
+Este documento retrata a interface Streamlit executável. A identidade é neutra,
+compacta e didática; as regras de negócio permanecem nos serviços.
 
-## 1. Paleta e tokens
+## Estrutura
 
-```css
---bg-sidebar: #F6F5F1;   /* fundo da barra lateral, off-white quente */
---bg-main: #FFFFFF;      /* fundo da área de conversa */
---border: #E4E2DC;       /* bordas sutis */
---border-strong: #D8D5CC;/* bordas de botões/inputs */
---text-primary: #23241F; /* texto principal, quase-preto quente */
---text-secondary: #6E6C64;
---text-tertiary: #9B988D;/* labels, legendas, placeholders */
---accent: #2F6F62;       /* verde-azulado, único acento de cor */
---accent-tint: #EDF2EF;  /* fundo do item ativo / ícone de estado vazio */
---accent-tint-strong: #1F4A40; /* texto do item ativo */
---danger: #B3492F;       /* ação destrutiva (excluir), terracota, nunca vermelho puro */
---danger-tint: #FBEEE9;
-```
+A tela usa barra lateral de 272 px e área principal. A barra reúne marca, criação,
+seleção e exclusão confirmada de conversas, além do aviso de dados públicos. Em
+telas estreitas, o comportamento recolhível nativo do Streamlit libera a área de
+chat.
 
-Fonte: **Public Sans** (Google Fonts, pesos 400/500/600/700) em toda a interface.
-Sem serifas, sem negrito pesado em títulos grandes — o app inteiro usa tamanhos
-moderados (nada de headings gigantes).
+O cabeçalho mostra o título editável e o provedor persistido da conversa. A área
+central possui histórico rolável. O rodapé reúne chips dos arquivos e um composer
+em formato de pílula com upload múltiplo, pergunta e envio.
 
-## 2. Layout geral
+## Estados e conteúdo
 
-Duas colunas fixas: barra lateral (272px) + área principal (flex-1).
-Usar `st.sidebar` nativo (permite redimensionamento por arraste) estilizado
-via CSS para adotar `--bg-sidebar` e remover o padding/branding padrão do
-Streamlit.
+- Sem arquivos: orienta a anexar CSVs; pergunta e envio ficam desabilitados.
+- Importando: informa que os dados estão em preparação.
+- Importação falha: mantém o chip e apresenta uma mensagem corrigível.
+- Dados prontos: sugere perguntas por totais, médias ou tendências e habilita o
+  composer.
+- Consultando: bloqueia novo envio e apresenta apenas etapas públicas reais.
+- Erro: preserva a pergunta, não cria resposta do assistente e mostra orientação
+  segura para tentar novamente.
 
-```
-┌─────────────┬──────────────────────────────────────────┐
-│ logo + nome │ título da conversa ativa            ⋯    │
-│ + Nova conv.│──────────────────────────────────────────│
-│ CONVERSAS   │                                          │
-│  item ativo │       mensagens ou estado vazio          │
-│  item       │                                          │
-│  item       │──────────────────────────────────────────│
-│  ...        │  [+]  campo de pergunta (desabilitado)  ➤ │
-│ aviso público│  Somente arquivos CSV · em breve...      │
-└─────────────┴──────────────────────────────────────────┘
-```
+Cada chip pertence à conversa ativa e mostra nome, estado e, quando disponível,
+linhas e colunas. A remoção do chip também remove tabela, original e Parquet.
 
-## 3. Barra lateral
+## Mensagens e resultados
 
-- **Cabeçalho**: quadrado 26×26px `border-radius:7px` com `background: var(--accent)`
-  contendo um ícone monoline de documento (branco); ao lado, nome do app em
-  14.5px/600, cor `--text-primary`. Sem logotipo colorido nem gradiente.
-- **Botão "Nova conversa"**: botão outline (não preenchido, não vermelho),
-  `border:1px solid var(--border-strong)`, fundo branco, ícone "+" 15px,
-  texto 13.5px/500. Hover: fundo `#FBFAF8`, borda `#C7C3B8`. Largura total da
-  sidebar.
-- **Rótulo de seção "Conversas"**: 11px, uppercase, `letter-spacing:0.05em`,
-  cor `--text-tertiary`, bem discreto — nunca um título grande.
-- **Lista de conversas**: linhas compactas (`padding:8px`, sem card, sem
-  borda), `border-radius:8px`. Título truncado em uma linha
-  (`white-space:nowrap;overflow:hidden;text-overflow:ellipsis`).
-  - Item ativo: fundo `--accent-tint`, texto `--accent-tint-strong`,
-    peso 600.
-  - Item inativo: fundo transparente, texto `--text-secondary`/peso 500;
-    hover fundo `#EEECE6`.
-  - Ícone de lixeira (18–22px) à direita de cada linha, opacidade 0.45 por
-    padrão, 1.0 no hover do próprio ícone; clique abre diálogo de
-    confirmação (não excluir diretamente).
-- **Aviso de espaço público**: rodapé da sidebar, ícone de "i" circular +
-  texto 11.5px cor `--text-tertiary`: "Espaço público — todas as pessoas
-  veem e podem excluir estas conversas."
+Perguntas usam uma bolha neutra à direita; respostas aparecem à esquerda em
+Markdown. Tabelas ficam contidas na região rolável. Uma resposta pode combinar
+texto e figura Plotly. A figura é associada por chave à conversa e à execução
+mais recente, aparece após a resposta e é invalidada antes de uma nova pergunta.
 
-## 4. Cabeçalho da área principal
+Texto e tabelas Markdown são persistidos. Uma legenda discreta explica que o
+gráfico não é reconstruído após reiniciar a aplicação.
 
-- Altura 58px, `border-bottom:1px solid #EEECE6`, padding horizontal 24px.
-- Título da conversa ativa à esquerda, 14.5px/600 — nunca um `<h1>` grande.
-- Botão de menu "⋯" (kebab) à direita, 30×30px, hover `#F2F0EA`. Ao clicar,
-  abre um dropdown simples (posição absoluta, `box-shadow` suave) com um
-  único item: **"Excluir conversa"** em `--danger`, hover `--danger-tint`.
-- O dropdown substitui o botão "Excluir conversa" solto do protótipo antigo.
+## Composer e provedor
 
-## 5. Diálogo de confirmação de exclusão
+O botão `+` aceita vários `.csv`. O campo usa “Anexe um CSV para começar” até
+existir ao menos uma importação concluída e “Pergunte sobre seus dados...” quando
+está pronto. Enter ou a seta enviam o formulário uma vez. Durante a execução os
+dois controles de envio permanecem desabilitados.
 
-Modal centralizado sobre overlay `rgba(24,22,16,0.42)`:
-- Card branco, `border-radius:14px`, padding 24px, largura ~380px.
-- Título 16px/600: `Excluir "{título da conversa}"?`
-- Corpo 13.5px cor `--text-secondary`: explicar que a conversa é pública,
-  a exclusão afeta todas as pessoas e não pode ser desfeita (texto do plano
-  0001, seção "Exclusão").
-- Botões alinhados à direita: "Cancelar" (outline neutro) e "Excluir"
-  (preenchido `--danger`, hover mais escuro).
+O popover do cabeçalho oferece OpenAI e Anthropic Claude. Uma opção só é
+habilitada quando chave e modelo estão configurados, e a troca afeta somente a
+conversa ativa.
 
-Usar `st.dialog` do Streamlit (ou modal equivalente) para implementar esse
-comportamento nativamente.
+## Identidade e responsividade
 
-## 6. Área de mensagens
+Os tokens efetivos estão em `src/interface/pagina_chat.css`: branco e off-white
+nos fundos, bordas suaves, texto quase preto, verde-azulado como acento e
+terracota em ações destrutivas. A fonte é Public Sans. Abaixo de 768 px, a barra
+lateral é recolhível, os paddings diminuem e histórico e composer ocupam a largura
+disponível sem rolagem horizontal da página.
 
-- Coluna central com `max-width:720px`, margin auto, padding `32px 24px`.
-- **Mensagem do usuário**: alinhada à direita, bolha com fundo `#F0EFEA`,
-  `border-radius:14px 14px 3px 14px`, texto 14.5px/1.55, `max-width:70%`.
-  Se houver arquivo anexado, mostrar um chip acima da bolha (mesmo fundo,
-  borda `--border`, ícone de documento + nome do arquivo).
-- **Mensagem do assistente**: alinhada à esquerda, sem bolha — apenas um
-  quadrado 24×24px `border-radius:6px` cor `--accent` como marcador visual,
-  e o texto em `--text-primary`, 14.5px/1.6, `max-width:88%`.
-- Scroll vertical independente nesta região; header e composer fixos.
+## Limites
 
-## 7. Estado vazio (conversa sem mensagens)
-
-Centralizado vertical e horizontalmente:
-- Ícone (bolha de chat monoline) 20px dentro de um quadrado 40×40px
-  `border-radius:10px`, fundo `--accent-tint`.
-- Título 19px/600: "Comece uma nova análise".
-- Subtexto 14px cor `--text-tertiary`, `max-width:380px`: "Em breve você
-  poderá anexar arquivos CSV e fazer perguntas sobre os dados em linguagem
-  natural."
-- Nada de tipografia grande/pesada aqui — é um estado de espera, não um
-  título de página.
-
-## 8. Composer (rodapé)
-
-Um único container em formato de pílula, não dois blocos separados:
-- `border-radius:26px`, `border:1px solid var(--border)`, fundo
-  `--bg-sidebar`, `padding:8px 10px 8px 14px`, `opacity:0.75` (estado
-  desabilitado nesta etapa do plano).
-- Da esquerda para a direita, tudo dentro do mesmo container:
-  1. Botão circular 32×32px com ícone "+" — anexar CSV (desabilitado).
-  2. Campo de texto transparente, sem borda, placeholder "Em breve:
-     pergunte sobre seus dados..." (desabilitado).
-  3. Botão circular 32×32px preenchido `#C9C6BC` com seta para cima —
-     enviar (desabilitado).
-- Legenda abaixo, centralizada, 11.5px cor `--text-tertiary`: "Somente
-  arquivos CSV · anexos e envio serão ativados em uma etapa futura."
-- Manter `max-width:720px` alinhado com a área de mensagens.
-
-## 9. Responsividade
-
-- Abaixo de ~768px: sidebar deve virar um painel recolhível (off-canvas ou
-  `st.expander`), nunca sobrepor a área de conversa de forma cortada.
-- Composer e mensagens mantêm padding lateral reduzido (16px) em telas
-  estreitas.
-
-## 10. O que não mudar
-
-Este documento cobre apenas CSS/HTML/layout. Não alterar:
-- lógica de criação/seleção/exclusão de sessões;
-- persistência em DuckDB;
-- estrutura de estado por conexão (`conexao_inicializada`,
-  `conversa_ativa_id`);
-- nenhum dos critérios de aceite do plano `0001`.
+Não há autenticação: conversas e arquivos são públicos no servidor. Não existem
+streaming de tokens, edição de mensagens, exportação nem persistência histórica
+de figuras. O roteiro de estados e larguras a conferir está em
+[roteiro-demonstracao.md](roteiro-demonstracao.md).

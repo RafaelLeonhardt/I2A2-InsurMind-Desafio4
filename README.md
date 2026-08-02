@@ -98,6 +98,9 @@ pytest
 
 ## Documentação de arquitetura
 
-As principais escolhas técnicas e suas justificativas estão registradas como
-[Decisões de Arquitetura (ADRs)](docs/adr/README.md). Essa documentação explica
-o contexto de cada decisão, as alternativas consideradas e suas consequências.
+A [visão arquitetural](docs/arquitetura.md) explica componentes, sequência da
+consulta, ciclo ReAct, integrações, controles determinísticos e limitações. As
+escolhas e justificativas duráveis estão nas
+[Decisões de Arquitetura (ADRs)](docs/adr/README.md), e o
+[roteiro de demonstração](docs/roteiro-demonstracao.md) reúne o caminho de
+apresentação e a matriz de verificação manual.

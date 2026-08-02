@@ -1,6 +1,6 @@
 # Plano 0006 — Consolidação da arquitetura, framework e integrações (EP06)
 
-- **Estado:** planejado
+- **Estado:** implementado; validação manual dos provedores pendente
 - **Data:** 2 de agosto de 2026
 - **Épico:** EP06 — Arquitetura, Framework de Agentes e Integrações
 - **Dependências:** base implementada pelos planos 0001 a 0003; conclusão
@@ -194,3 +194,12 @@ O EP06 ficará sustentado pelo código e por documentação coerente: uma aplica
 modular, com um agente LangGraph claramente delimitado, ferramentas seguras,
 integrações substituíveis por contrato e persistência DuckDB isolada da
 interface.
+
+## Revisão da execução
+
+Implementado em 2 de agosto de 2026: visão arquitetural e sequência ponta a
+ponta, explicação precisa do grafo ReAct predefinido, integrações e limites,
+revisão automatizada das fronteiras, atualização da documentação do store e
+testes offline do contrato do grafo. A suíte e `pip check` passam sem
+credenciais. A consulta manual em OpenAI e Claude continua como etapa de aceite,
+sem fallback silencioso e sem incluir chaves no repositório.

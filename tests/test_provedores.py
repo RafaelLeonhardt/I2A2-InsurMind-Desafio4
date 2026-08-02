@@ -15,7 +15,9 @@ def _settings(openai_key="chave", anthropic_key="chave"):
 
 
 def test_fabrica_seleciona_integracao_sem_chamar_rede():
-    assert isinstance(construir_modelo(ProvedorLLM.OPENAI, _settings()), ChatOpenAI)
+    modelo_openai = construir_modelo(ProvedorLLM.OPENAI, _settings())
+    assert isinstance(modelo_openai, ChatOpenAI)
+    assert modelo_openai.use_responses_api is True
     assert isinstance(construir_modelo(ProvedorLLM.ANTHROPIC, _settings()), ChatAnthropic)
 
 

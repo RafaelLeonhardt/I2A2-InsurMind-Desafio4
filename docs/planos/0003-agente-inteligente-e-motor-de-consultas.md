@@ -1,8 +1,14 @@
 # Plano 0003 — Agente inteligente e motor de consultas
 
-- **Estado:** planejado
+- **Estado:** implementado
 - **Data:** 2 de agosto de 2026
 - **Épicos abrangidos:** EP03 e EP04
+
+> A implementação principal deste plano já está no código. A auditoria de 2 de
+> agosto de 2026 confirmou o fluxo conversacional, os provedores, o catálogo por
+> conversa, o validador SQL e as ferramentas analíticas. As verificações e os
+> endurecimentos que ainda impedem considerar o EP04 encerrado estão registrados
+> no [plano 0004](0004-conclusao-motor-consultas-analise-ep04.md).
 
 ## Objetivo
 

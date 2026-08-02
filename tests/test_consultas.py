@@ -58,6 +58,10 @@ def _contexto(tmp_path, executor):
     "SELECT * FROM app.importacoes",
     "SELECT * FROM proibida",
     "SELECT * FROM permitida; SELECT 1",
+    "SELECT * FROM permitida; -- comentário\nSELECT 1",
+    "WITH interna AS (SELECT * FROM app.importacoes) SELECT * FROM interna",
+    "SELECT * FROM parquet_scan('/tmp/dados.parquet')",
+    "SELECT * FROM glob('/tmp/*.csv')",
 ])
 def test_validador_recusa_escrita_acesso_externo_e_tabela_estranha(sql):
     with pytest.raises(ConsultaRecusada):
@@ -69,6 +73,10 @@ def test_validador_recusa_escrita_acesso_externo_e_tabela_estranha(sql):
     "SELECT categoria, SUM(valor) FROM permitida GROUP BY categoria",
     "WITH totais AS (SELECT SUM(valor) total FROM permitida) SELECT * FROM totais",
     "SELECT a.valor FROM permitida a JOIN segunda b ON a.id = b.id",
+    "WITH a AS (SELECT * FROM permitida), b AS (SELECT * FROM segunda) "
+    "SELECT * FROM a JOIN b USING (id)",
+    "SELECT * FROM (SELECT * FROM permitida WHERE valor > 0) AS filtrada",
+    'SELECT * FROM "PERMITIDA"',
 ])
 def test_validador_aceita_consultas_analiticas(sql):
     validada = validar_sql(sql, {"permitida", "segunda"}, 10)

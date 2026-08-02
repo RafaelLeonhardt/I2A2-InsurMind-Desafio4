@@ -14,7 +14,7 @@ enxergam, alteram e podem excluir o mesmo conteúdo. Não use dados sensíveis.
 - Streamlit (interface)
 - Pandas / DuckDB / Parquet (dados)
 - LangGraph + LangChain (agente e tools)
-- OpenAI (LLM principal)
+- OpenAI Responses API (LLM principal)
 - Anthropic Claude (LLM secundário)
 - Plotly (gráficos)
 - python-dotenv (credenciais)
@@ -53,6 +53,19 @@ somente consultas `SELECT` nas tabelas da conversa ativa. Escrita, múltiplas
 instruções, esquemas internos, tabelas de outra conversa e funções de acesso a
 fontes externas são recusados antes do DuckDB. Resultados extensos são limitados
 explicitamente e devem ser agregados em SQL.
+
+Cada pergunta inicia um novo estado transitório de inspeção: antes de consultar
+ou gerar um gráfico, o agente precisa listar o catálogo e descrever todas as
+tabelas referenciadas. A versão atual não aplica um timeout estrito às consultas:
+a conexão DuckDB é compartilhada e a versão adotada não oferece cancelamento
+confiável por consulta sem risco de deixar trabalho concorrente na mesma conexão.
+O risco residual é reduzido pelos limites de linhas, caracteres e etapas do
+agente, mas consultas de leitura computacionalmente caras ainda podem demorar.
+
+Para diagnosticar a execução do agente no console do backend, defina
+`LOG_LEVEL=DEBUG` no `.env` e reinicie o Streamlit. Os logs mostram conversa,
+provedor, construção do agente, ferramentas acionadas, SQL validado, duração,
+quantidade de linhas e stack traces de falhas. Credenciais não são registradas.
 
 O seletor junto ao composer persiste `OpenAI` ou `Anthropic Claude` por conversa.
 Cada opção só fica disponível quando sua chave e seu modelo estão definidos no

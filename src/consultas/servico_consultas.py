@@ -1,6 +1,7 @@
 """Caso de uso de perguntar, executar e persistir uma resposta fundamentada."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
 from src.agent.graph import ErroExecucaoAgente, ask
@@ -10,6 +11,8 @@ from src.config import Settings, get_settings
 from src.data.repositorio_conversas import RepositorioConversas
 from src.data.repositorio_importacoes import RepositorioImportacoes
 from src.data.store import DuckDBStore
+
+logger = logging.getLogger(__name__)
 
 
 class ErroConsulta(RuntimeError):
@@ -32,6 +35,10 @@ class ServicoConsultas:
         self._executor = executor
 
     def perguntar(self, conversa_id: str, pergunta: str) -> ResultadoAgente:
+        logger.info(
+            "Pergunta recebida conversa_id=%s pergunta_chars=%d.",
+            conversa_id, len(pergunta),
+        )
         conversa = self._conversas.buscar(conversa_id)
         if conversa is None:
             raise ErroConsulta("A conversa não existe mais.")
@@ -53,6 +60,10 @@ class ServicoConsultas:
 
         # A pergunta é durável antes da chamada externa; uma falha não cria resposta falsa.
         self._conversas.adicionar_mensagem(conversa_id, "usuario", texto)
+        logger.debug(
+            "Pergunta persistida conversa_id=%s provedor=%s importacoes=%d.",
+            conversa_id, conversa.provedor_llm.value, len(importacoes),
+        )
         historico = self._recortar_historico(
             self._conversas.listar_mensagens(conversa_id),
             self._settings.max_history_messages,
@@ -72,14 +83,22 @@ class ServicoConsultas:
         try:
             resultado = self._executor(self._store, contexto, self._settings)
         except (ErroConfiguracaoProvedor, ErroExecucaoAgente) as erro:
+            logger.warning(
+                "Execução recusada conversa_id=%s erro=%s.", conversa_id, erro
+            )
             raise ErroConsulta(str(erro)) from erro
         except Exception as erro:
+            logger.exception("Falha inesperada na consulta conversa_id=%s.", conversa_id)
             raise ErroConsulta(
                 "Não foi possível concluir a análise. Tente novamente."
             ) from erro
         if self._conversas.buscar(conversa_id) is None:
             raise ErroConsulta("A conversa foi excluída durante a análise.")
         self._conversas.adicionar_mensagem(conversa_id, "assistente", resultado.texto)
+        logger.info(
+            "Resposta persistida conversa_id=%s resposta_chars=%d figuras=%d.",
+            conversa_id, len(resultado.texto), len(resultado.figuras),
+        )
         return resultado
 
     @staticmethod

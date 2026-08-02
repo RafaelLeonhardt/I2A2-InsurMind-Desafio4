@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from html import escape
+import json
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from src.agent.provedores import disponibilidade_provedores, nome_provedor
 from src.conversas.modelos import Conversa, ProvedorLLM
@@ -24,6 +26,40 @@ def aplicar_estilos() -> None:
 
 def _titulo_curto(titulo: str, limite: int = 34) -> str:
     return titulo if len(titulo) <= limite else f"{titulo[: limite - 1]}…"
+
+
+def _ativar_scroll_automatico_historico(conversa_id: str) -> None:
+    """Mantém o viewport na mensagem mais recente ao carregar e durante a execução."""
+    seletor = json.dumps(
+        f'[class*="st-key-historico_mensagens_{conversa_id}"]'
+    )
+    components.html(
+        f"""
+        <script>
+        (() => {{
+          const historico = window.parent.document.querySelector({seletor});
+          if (!historico) return;
+          let quadro = null;
+          const irParaFim = () => {{
+            if (quadro) cancelAnimationFrame(quadro);
+            quadro = requestAnimationFrame(() => {{
+              historico.scrollTop = historico.scrollHeight;
+            }});
+          }};
+          irParaFim();
+          const observador = new MutationObserver(irParaFim);
+          observador.observe(historico, {{
+            childList: true,
+            subtree: true,
+            characterData: true
+          }});
+          window.addEventListener("beforeunload", () => observador.disconnect());
+        }})();
+        </script>
+        """,
+        height=0,
+        scrolling=False,
+    )
 
 
 def _criar_e_selecionar_conversa(servico: ServicoConversas) -> None:
@@ -136,6 +172,7 @@ def _dialogo_exclusao(servico: ServicoConversas, conversa: Conversa) -> None:
 
 
 def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None:
+    """Renderiza mensagens em uma região rolável separada do composer."""
     mensagens = servico.obter_mensagens(conversa.id)
     if not mensagens:
         st.markdown(
@@ -222,6 +259,7 @@ def _renderizar_controles(
     servico: ServicoImportacoes,
     consultas: ServicoConsultas,
     conversa: Conversa,
+    area_execucao,
 ) -> None:
     _renderizar_importacoes(servico, conversa)
 
@@ -286,8 +324,16 @@ def _renderizar_controles(
         conversa_capturada = conversa.id
         st.session_state.consulta_em_andamento = conversa_capturada
         try:
-            with st.spinner("Consultando os dados..."):
-                resultado = consultas.perguntar(conversa_capturada, texto_pergunta)
+            with area_execucao.container():
+                st.markdown(
+                    f'<div class="mensagem-usuario">{escape(texto_pergunta)}</div>',
+                    unsafe_allow_html=True,
+                )
+                with st.chat_message("assistant"):
+                    with st.spinner("Consultando os dados..."):
+                        resultado = consultas.perguntar(
+                            conversa_capturada, texto_pergunta
+                        )
         except ErroConsulta as erro:
             st.session_state.aviso_consulta = str(erro)
         except Exception:
@@ -418,7 +464,14 @@ def renderizar_pagina(
     _renderizar_cabecalho_conversa(servico, conversa)
 
     try:
-        _renderizar_historico(servico, conversa)
+        with st.container(
+            key=f"historico_mensagens_{conversa.id}",
+            border=False,
+        ):
+            _renderizar_historico(servico, conversa)
+            area_execucao = st.empty()
+            _ativar_scroll_automatico_historico(conversa.id)
     except Exception:
         st.error("Não foi possível carregar o histórico desta conversa.")
-    _renderizar_controles(importacoes, consultas, conversa)
+        area_execucao = st.empty()
+    _renderizar_controles(importacoes, consultas, conversa, area_execucao)

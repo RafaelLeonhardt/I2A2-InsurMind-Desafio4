@@ -11,6 +11,9 @@ from src.data.migrations import inicializar_banco
 from src.data.store import DuckDBStore
 from src.importacoes.servico_importacoes import ServicoImportacoes
 from src.interface.pagina_chat import renderizar_pagina
+from src.config import configurar_logging
+
+configurar_logging()
 
 st.set_page_config(
     page_title="Segur.AI - I2A2 Desafio 4",

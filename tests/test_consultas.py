@@ -2,7 +2,7 @@ from io import BytesIO
 
 import pytest
 
-from src.agent.modelos import ResultadoAgente
+from src.agent.modelos import OrigemProgresso, ResultadoAgente
 from src.config import Settings
 from src.consultas.servico_consultas import ErroConsulta, ServicoConsultas
 from src.consultas.validador_sql import ConsultaRecusada, validar_sql
@@ -108,11 +108,12 @@ def test_servico_persiste_pergunta_e_resposta_com_catalogo_isolado(tmp_path):
     ]
     assert len(contextos[0].tabelas_permitidas) == 1
     assert contextos[0].tabelas_permitidas[0].quantidade_linhas == 2
-    assert etapas[:2] == [
+    assert [etapa.texto for etapa in etapas[:2]] == [
         "Validando a pergunta e os arquivos disponíveis",
         "Preparando o histórico e o catálogo da conversa",
     ]
-    assert etapas[-1] == "Salvando a resposta no histórico"
+    assert etapas[-1].texto == "Salvando a resposta no histórico"
+    assert all(etapa.origem == OrigemProgresso.APLICACAO for etapa in etapas)
 
 
 def test_falha_do_agente_preserva_pergunta_sem_resposta_falsa(tmp_path):

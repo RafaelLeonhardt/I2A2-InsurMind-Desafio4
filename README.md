@@ -39,13 +39,31 @@ recentemente e cria uma conversa vazia somente quando nenhuma existe. Use a
 barra lateral para iniciar ou alternar conversas. A exclusão solicita confirmação
 e remove também histórico, arquivos originais, Parquets e tabelas relacionados.
 
-O seletor aceita vários arquivos `.csv`, codificados em UTF-8 (com ou sem BOM)
-ou Windows-1252, separados por vírgula ou ponto e vírgula. Cada arquivo deve ter cabeçalho, ao
+O seletor aceita arquivos `.csv` e `.zip`. Cada ZIP pode conter um ou mais CSVs;
+outros formatos e diretórios internos são ignorados. O ZIP funciona somente como
+contêiner: ele não aparece no catálogo e não é armazenado. Cada CSV interno é
+processado exatamente como um CSV selecionado diretamente.
+
+Os CSVs podem usar UTF-8 (com ou sem BOM) ou Windows-1252, separados por vírgula
+ou ponto e vírgula. Cada arquivo deve ter cabeçalho, ao
 menos uma coluna e uma linha de dados. O limite padrão é 1 GB por arquivo e
 pode ser alterado com `MAX_CSV_UPLOAD_BYTES` (em bytes). O botão **+** dentro do
-composer abre a seleção e a importação começa assim que os arquivos são escolhidos.
-Cada item importado aparece acima do composer e pode ser removido pelo botão `×`;
-a exclusão também remove sua tabela, o original e a cópia Parquet.
+composer abre o seletor de arquivos. Cada arquivo aparece na faixa assim que o
+navegador inicia o envio; a barra exibida
+espelha o progresso informado pelo uploader do Streamlit. Depois do processamento,
+o card mostra suas quantidades de linhas e colunas ou a falha de importação.
+
+Em dados de notas fiscais, `CHAVE DE ACESSO` é lida como texto de 44 dígitos para
+preservar zeros à esquerda. Ela identifica uma única nota no cabeçalho e vincula
+as linhas de itens à nota correspondente. Cabeçalhos duplicados e integralmente
+iguais são consolidados; registros diferentes com a mesma chave ou chaves
+inválidas fazem a importação falhar sem deixar dados parciais. As tabelas recebem
+índices nessa coluna. CSVs sem chave de acesso continuam sendo aceitos como dados
+tabulares genéricos.
+
+O botão `×` solicita confirmação dentro do próprio card antes de remover a tabela,
+o original e a cópia Parquet. O histórico anterior é preservado, mas a interface
+avisa que as próximas respostas passam a usar o novo contexto de arquivos.
 
 Com ao menos uma importação concluída, o composer aceita perguntas sobre os dados.
 O agente recebe o histórico recente, descobre e descreve o esquema e executa
@@ -54,9 +72,21 @@ instruções, esquemas internos, tabelas de outra conversa e funções de acesso
 fontes externas são recusados antes do DuckDB. Resultados extensos são limitados
 explicitamente e devem ser agregados em SQL.
 
+O catálogo apresentado ao agente sempre identifica sua lista como completa.
+Quando arquivos equivalentes representam períodos diferentes e a pergunta não
+restringe o período, o agente deve considerar todos eles e declarar o escopo, ou
+pedir esclarecimento quando não for seguro combinar os dados.
+Cabeçalhos e itens de notas fiscais são relacionados exclusivamente por `CHAVE DE
+ACESSO`; período, ano e número da nota não são usados como vínculo.
+
 Cada pergunta inicia um novo estado transitório de inspeção: antes de consultar
 ou gerar um gráfico, o agente precisa listar o catálogo e descrever todas as
-tabelas referenciadas. A versão atual não aplica um timeout estrito às consultas:
+tabelas referenciadas. Um dicionário semântico de NF-e, mantido como objeto Python
+imutável, é registrado automaticamente como ferramenta em toda conversa. Antes
+do SQL, o agente consulta nele o significado, a granularidade, as conversões e os
+cuidados das colunas usadas; o dicionário não precisa ser enviado pelo usuário,
+não cria tabela no DuckDB e não aparece no catálogo de arquivos. A versão atual
+não aplica um timeout estrito às consultas:
 a conexão DuckDB é compartilhada e a versão adotada não oferece cancelamento
 confiável por consulta sem risco de deixar trabalho concorrente na mesma conexão.
 O risco residual é reduzido pelos limites de linhas, caracteres e etapas do
@@ -87,8 +117,9 @@ do modelo e não é persistido no histórico.
 Os originais ficam em `data/raw/<conversa>/<importacao>/arquivo.csv`; as cópias
 Parquet ficam em `data/processed/<conversa>/`. Esses diretórios e o banco local
 são dados de execução ignorados pelo Git. O esquema interno evolui por migrations
-versionadas em `src/data/migrations/`. O fluxo ZIP legado permanece apenas para
-compatibilidade e testes; a interface usa importações CSV catalogadas por conversa.
+versionadas em `src/data/migrations/`. A interface expande ZIPs em memória e
+cataloga somente os CSVs internos por conversa. O fluxo ZIP legado baseado em
+caminho permanece apenas para compatibilidade e testes.
 
 ## Testes
 

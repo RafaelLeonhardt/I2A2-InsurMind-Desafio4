@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
 
-from src.agent.modelos import ContextoExecucao, ResultadoAgente
+from src.agent.modelos import ContextoExecucao, OrigemProgresso, ResultadoAgente
 from src.agent.prompts import SYSTEM_PROMPT
 from src.agent.provedores import construir_modelo
 from src.agent.tools import build_tools
@@ -30,10 +30,12 @@ class _CallbackProgresso(BaseCallbackHandler):
 
     def on_chat_model_start(self, *_args, **_kwargs) -> None:
         nome = "OpenAI" if self._contexto.provedor.value == "openai" else "Anthropic Claude"
-        self._contexto.informar(f"Enviando o contexto ao modelo {nome}")
+        self._contexto.informar(
+            f"Enviando o contexto ao modelo {nome}", OrigemProgresso.LLM
+        )
 
     def on_llm_end(self, *_args, **_kwargs) -> None:
-        self._contexto.informar("Resposta do modelo recebida")
+        self._contexto.informar("Resposta do modelo recebida", OrigemProgresso.LLM)
 
 
 def _mensagens_langchain(contexto: ContextoExecucao):
@@ -69,7 +71,9 @@ def ask(
         len(contexto.tabelas_permitidas),
     )
     try:
-        contexto.informar("Preparando o agente e as ferramentas")
+        contexto.informar(
+            "Preparando o agente e as ferramentas", OrigemProgresso.LANGCHAIN
+        )
         agent = build_agent(store, contexto, figures, config)
         result = agent.invoke(
             {"messages": _mensagens_langchain(contexto)},
@@ -94,7 +98,7 @@ def ask(
             "Não foi possível concluir a análise com o provedor selecionado. Tente novamente."
         ) from erro
     conteudo = result["messages"][-1].content
-    contexto.informar("Validando a resposta final")
+    contexto.informar("Validando a resposta final", OrigemProgresso.LANGCHAIN)
     if isinstance(conteudo, list):
         conteudo = "\n".join(
             bloco.get("text", "") for bloco in conteudo if isinstance(bloco, dict)

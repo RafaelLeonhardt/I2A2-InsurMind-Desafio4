@@ -5,7 +5,13 @@ import logging
 from collections.abc import Callable
 
 from src.agent.graph import ErroExecucaoAgente, ask
-from src.agent.modelos import ContextoExecucao, ResultadoAgente, TabelaPermitida
+from src.agent.modelos import (
+    ContextoExecucao,
+    MensagemProgresso,
+    OrigemProgresso,
+    ResultadoAgente,
+    TabelaPermitida,
+)
 from src.agent.provedores import ErroConfiguracaoProvedor, disponibilidade_provedores
 from src.config import Settings, get_settings
 from src.data.repositorio_conversas import RepositorioConversas
@@ -38,11 +44,14 @@ class ServicoConsultas:
         self,
         conversa_id: str,
         pergunta: str,
-        notificar_progresso: Callable[[str], None] | None = None,
+        notificar_progresso: Callable[[MensagemProgresso], None] | None = None,
     ) -> ResultadoAgente:
-        def informar(etapa: str) -> None:
+        def informar(
+            etapa: str,
+            origem: OrigemProgresso = OrigemProgresso.APLICACAO,
+        ) -> None:
             if notificar_progresso is not None:
-                notificar_progresso(etapa)
+                notificar_progresso(MensagemProgresso(etapa, origem))
 
         informar("Validando a pergunta e os arquivos disponíveis")
         logger.info(

@@ -7,7 +7,8 @@ from time import perf_counter
 import plotly.express as px
 from langchain_core.tools import tool
 
-from src.agent.modelos import ContextoExecucao
+from src.agent.dicionario_dados import buscar_campos
+from src.agent.modelos import ContextoExecucao, OrigemProgresso
 from src.consultas.validador_sql import ConsultaRecusada, validar_sql
 from src.data.store import DuckDBStore
 
@@ -28,10 +29,49 @@ def build_tools(
     tabelas_descritas: set[str] = set()
 
     @tool
+    def consultar_dicionario_dados(termos: str) -> str:
+        """Consulta significado, conversão SQL e cuidados das colunas de NF-e.
+
+        Aceita um ou mais nomes ou termos separados por vírgula. Uma busca vazia
+        devolve o índice de todas as colunas conhecidas.
+        """
+        contexto.informar(
+            "Consultando o dicionário semântico dos dados",
+            OrigemProgresso.FERRAMENTA,
+        )
+        encontrados = buscar_campos(termos)
+        logger.debug(
+            "Dicionário consultado conversa_id=%s termos=%r resultados=%d.",
+            contexto.conversa_id, termos, len(encontrados),
+        )
+        if not encontrados:
+            return "FALHA: nenhum campo do dicionário corresponde aos termos informados."
+        if not termos.strip():
+            indice = "\n".join(
+                f"- {nome} ({campo.entidades}; {campo.tipo_semantico})"
+                for nome, campo in encontrados
+            )
+            return f"DICIONÁRIO NF-e — ÍNDICE ({len(encontrados)} campos)\n{indice}"
+        blocos = []
+        for nome, campo in encontrados:
+            blocos.append(
+                f"CAMPO: {nome}\n"
+                f"Entidade: {campo.entidades}\n"
+                f"Tipo semântico: {campo.tipo_semantico}\n"
+                f"Descrição: {campo.descricao}\n"
+                f"Regra SQL: {campo.regra_sql}\n"
+                f"Cuidados: {campo.cuidados}"
+            )
+        return "\n\n".join(blocos)
+
+    @tool
     def listar_dados_disponiveis() -> str:
         """Lista somente os arquivos e tabelas disponíveis na conversa atual."""
         nonlocal catalogo_listado
-        contexto.informar("Consultando o catálogo de arquivos da conversa")
+        contexto.informar(
+            "Consultando o catálogo de arquivos da conversa",
+            OrigemProgresso.FERRAMENTA,
+        )
         catalogo_listado = True
         logger.debug(
             "Ferramenta listar_dados_disponiveis conversa_id=%s tabelas=%s.",
@@ -39,16 +79,24 @@ def build_tools(
         )
         if not catalogo:
             return "FALHA: não há importações concluídas nesta conversa."
-        return "\n".join(
+        itens = "\n".join(
             f"- arquivo: {item.nome_arquivo}; tabela: {item.tabela_fisica}; "
             f"linhas: {item.quantidade_linhas}; colunas: {item.quantidade_colunas}"
             for item in catalogo.values()
+        )
+        return (
+            f"CATÁLOGO COMPLETO ({len(catalogo)} arquivo(s)). Avalie todos os "
+            "arquivos relevantes; não restrinja o período silenciosamente.\n"
+            f"{itens}"
         )
 
     @tool
     def descrever_tabela(tabela: str) -> str:
         """Mostra nomes e tipos das colunas de uma tabela autorizada."""
-        contexto.informar("Inspecionando as colunas e os tipos dos dados")
+        contexto.informar(
+            "Inspecionando as colunas e os tipos dos dados",
+            OrigemProgresso.FERRAMENTA,
+        )
         logger.debug(
             "Ferramenta descrever_tabela conversa_id=%s tabela=%s.",
             contexto.conversa_id, tabela,
@@ -72,7 +120,9 @@ def build_tools(
 
     def executar(sql: str):
         inicio = perf_counter()
-        contexto.informar("Validando a consulta analítica")
+        contexto.informar(
+            "Validando a consulta analítica", OrigemProgresso.FERRAMENTA
+        )
         logger.debug(
             "Validando SQL conversa_id=%s sql=%r.", contexto.conversa_id, sql
         )
@@ -89,7 +139,10 @@ def build_tools(
                     + ", ".join(pendentes)
                     + "."
                 )
-            contexto.informar("Executando a consulta nos dados importados")
+            contexto.informar(
+                "Executando a consulta nos dados importados",
+                OrigemProgresso.FERRAMENTA,
+            )
             frame = store.executar_consulta_analitica(validada.sql)
         except ConsultaRecusada as erro:
             logger.warning(
@@ -108,7 +161,10 @@ def build_tools(
             contexto.conversa_id, sorted(validada.tabelas), len(frame),
             (perf_counter() - inicio) * 1000,
         )
-        contexto.informar(f"Consulta concluída com {len(frame)} linha(s) de resultado")
+        contexto.informar(
+            f"Consulta concluída com {len(frame)} linha(s) de resultado",
+            OrigemProgresso.FERRAMENTA,
+        )
         truncado = len(frame) > max_rows
         return frame.head(max_rows), truncado
 
@@ -144,10 +200,19 @@ def build_tools(
             return "FALHA: os eixos precisam ser colunas retornadas pela consulta."
         if frame.empty:
             return "FALHA: a consulta não retornou dados para o gráfico."
-        contexto.informar("Preparando a visualização dos resultados")
+        contexto.informar(
+            "Preparando a visualização dos resultados",
+            OrigemProgresso.FERRAMENTA,
+        )
         plot = {"barras": px.bar, "linhas": px.line, "dispersao": px.scatter}[tipo]
         figures.append(plot(frame, x=eixo_x, y=eixo_y, title=titulo or None))
         sufixo = " O resultado foi limitado." if estado else ""
         return f"Gráfico de {tipo} criado com {len(frame)} linhas.{sufixo}"
 
-    return [listar_dados_disponiveis, descrever_tabela, executar_consulta, gerar_grafico]
+    return [
+        consultar_dicionario_dados,
+        listar_dados_disponiveis,
+        descrever_tabela,
+        executar_consulta,
+        gerar_grafico,
+    ]

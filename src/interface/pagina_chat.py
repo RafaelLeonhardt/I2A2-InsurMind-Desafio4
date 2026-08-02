@@ -11,6 +11,7 @@ from time import sleep
 
 import streamlit as st
 
+from src.agent.modelos import MensagemProgresso, OrigemProgresso
 from src.agent.provedores import disponibilidade_provedores, nome_provedor
 from src.conversas.modelos import Conversa, ProvedorLLM
 from src.conversas.servico_conversas import ServicoConversas
@@ -25,6 +26,30 @@ from src.importacoes.modelos import EstadoImportacao
 from src.importacoes.servico_importacoes import ServicoImportacoes
 
 logger = logging.getLogger(__name__)
+
+PREFIXOS_ORIGEM = {
+    OrigemProgresso.APLICACAO: "App",
+    OrigemProgresso.FERRAMENTA: "Tool",
+    OrigemProgresso.LLM: "LLM",
+    OrigemProgresso.LANGCHAIN: "Flow",
+}
+
+
+def _html_etapas(etapas: list[MensagemProgresso]) -> str:
+    """Monta o progresso com uma classe visual segura para cada origem."""
+    linhas = []
+    for indice, etapa in enumerate(etapas):
+        atual = indice == len(etapas) - 1
+        estado = "atual" if atual else "concluida"
+        simbolo = "◌" if atual else "✓"
+        linhas.append(
+            f'<div class="etapa-progresso etapa-{etapa.origem.value} {estado}">'
+            f'<span aria-hidden="true">{simbolo}</span>'
+            f'<span><strong class="prefixo-etapa">'
+            f'[{PREFIXOS_ORIGEM[etapa.origem]}]</strong> '
+            f'{escape(etapa.texto)}</span></div>'
+        )
+    return f'<div class="etapas-progresso">{"".join(linhas)}</div>'
 
 
 def aplicar_estilos() -> None:
@@ -228,8 +253,8 @@ def _renderizar_importacoes(
     servico: ServicoImportacoes, conversa: Conversa
 ) -> None:
     importacoes = servico.listar(conversa.id)
-    if not importacoes:
-        return
+    chave_confirmacao = chave_transitoria("confirmar_exclusao", conversa.id)
+    item_em_confirmacao = st.session_state.get(chave_confirmacao)
     with st.container(key="arquivos_conversa", horizontal=True, gap="small"):
         for item in importacoes:
             if item.estado == EstadoImportacao.CONCLUIDA:
@@ -238,45 +263,180 @@ def _renderizar_importacoes(
                 )
                 classe = "concluida"
             elif item.estado == EstadoImportacao.FALHOU:
-                detalhe = item.erro_publico or "Falha na importação"
+                detalhe = "Falha no upload"
+                descricao = item.erro_publico or detalhe
                 classe = "falhou"
             else:
                 detalhe = item.estado.value.capitalize()
                 classe = "processando"
+            if item.estado != EstadoImportacao.FALHOU:
+                descricao = detalhe
             with st.container(
-                key=f"chip_arquivo_{classe}_{item.id}", border=True, width=250
+                key=f"chip_arquivo_{classe}_{item.id}", border=True, width=230
             ):
+                if item_em_confirmacao == item.id:
+                    st.markdown(
+                        '<div class="confirmacao-arquivo">'
+                        '<strong>Remover este arquivo?</strong></div>',
+                        unsafe_allow_html=True,
+                    )
+                    remover, cancelar = st.columns(2, gap="small")
+                    with remover:
+                        confirmou = st.button(
+                            "Remover",
+                            key=f"confirmar_exclusao_arquivo_{item.id}",
+                            type="primary",
+                            use_container_width=True,
+                        )
+                    with cancelar:
+                        cancelou = st.button(
+                            "Cancelar",
+                            key=f"cancelar_exclusao_arquivo_{item.id}",
+                            use_container_width=True,
+                        )
+                    if cancelou:
+                        st.session_state.pop(chave_confirmacao, None)
+                        st.rerun()
+                    if confirmou:
+                        try:
+                            servico.excluir(conversa.id, item.id)
+                        except (LookupError, OSError) as erro:
+                            st.session_state[
+                                chave_transitoria("aviso_importacao", conversa.id)
+                            ] = (str(erro), "⚠️")
+                        except Exception:
+                            st.session_state[
+                                chave_transitoria("aviso_importacao", conversa.id)
+                            ] = (
+                                "Não foi possível excluir o arquivo.", "⚠️"
+                            )
+                        else:
+                            st.session_state[
+                                chave_transitoria("aviso_importacao", conversa.id)
+                            ] = (
+                                "Arquivo removido. O contexto das próximas respostas "
+                                "foi atualizado; o histórico anterior foi preservado.",
+                                "✅",
+                            )
+                        st.session_state.pop(chave_confirmacao, None)
+                        st.rerun()
+                    continue
+
                 st.markdown(
                     '<div class="conteudo-chip-arquivo" '
-                    f'title="{escape(detalhe)}">'
-                    '<span class="icone-arquivo" aria-hidden="true">▤</span>'
+                    f'title="{escape(descricao)}">'
+                    '<span class="icone-arquivo" aria-hidden="true">'
+                    '<svg viewBox="0 0 24 24" fill="none">'
+                    '<path d="M7 3.5h7l3 3v14H7z"/>'
+                    '<path d="M14 3.5v3h3M10 11h4M10 14h4"/>'
+                    '</svg></span>'
                     f'<span><strong>{escape(item.nome_original)}</strong>'
-                    f'<small>{escape(detalhe)}</small></span></div>',
+                    f'<small>{escape(detalhe)}</small>'
+                    + (
+                        '<button type="button" class="acao-tentar-upload '
+                        'botao-abrir-upload" data-arquivo="'
+                        f'{escape(item.nome_original, quote=True)}">'
+                        'tentar de novo</button>'
+                        if item.estado == EstadoImportacao.FALHOU else ""
+                    )
+                    + '</span></div>',
                     unsafe_allow_html=True,
                 )
                 if st.button(
                     "×", key=f"excluir_arquivo_{item.id}",
                     help=f"Excluir {item.nome_original}",
                 ):
-                    try:
-                        servico.excluir(conversa.id, item.id)
-                    except (LookupError, OSError) as erro:
-                        st.session_state[
-                            chave_transitoria("aviso_importacao", conversa.id)
-                        ] = (str(erro), "⚠️")
-                    except Exception:
-                        st.session_state[
-                            chave_transitoria("aviso_importacao", conversa.id)
-                        ] = (
-                            "Não foi possível excluir o arquivo.", "⚠️"
-                        )
-                    else:
-                        st.session_state[
-                            chave_transitoria("aviso_importacao", conversa.id)
-                        ] = (
-                            f"{item.nome_original} foi excluído.", "✅"
-                        )
+                    st.session_state[chave_confirmacao] = item.id
                     st.rerun()
+
+def _conectar_seletor_compartilhado() -> None:
+    """Liga os atalhos visuais ao uploader e espelha seu progresso real."""
+    st.iframe(
+        """
+        <script>
+        (() => {
+          const doc = window.parent.document;
+          const seletorUploader = '.st-key-anexar_csv input[type="file"]';
+          const abrir = (evento) => {
+            const botao = evento.target.closest('.botao-abrir-upload');
+            if (!botao) return;
+            evento.preventDefault();
+            const input = doc.querySelector(seletorUploader);
+            if (!input) return;
+            const nome = botao.dataset.arquivo;
+            const arquivo = nome ? window.parent.__arquivosSegurAi?.get(nome) : null;
+            if (arquivo) {
+              try {
+                const transferencia = new DataTransfer();
+                transferencia.items.add(arquivo);
+                input.files = transferencia.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
+              } catch (_) {
+                // Alguns navegadores exigem uma nova seleção explícita.
+              }
+            }
+            input.click();
+          };
+          if (!doc.documentElement.dataset.uploadCompartilhado) {
+            window.parent.__arquivosSegurAi = new Map();
+            doc.addEventListener('click', abrir);
+            doc.addEventListener('change', (evento) => {
+              if (!evento.target.matches(seletorUploader)) return;
+              Array.from(evento.target.files || []).forEach((arquivo) => {
+                window.parent.__arquivosSegurAi.set(arquivo.name, arquivo);
+              });
+            });
+            doc.documentElement.dataset.uploadCompartilhado = 'true';
+          }
+
+          const uploader = doc.querySelector('.st-key-anexar_csv');
+          const faixa = doc.querySelector(
+            '.st-key-arquivos_conversa > [data-testid="stHorizontalBlock"]'
+          );
+          if (!uploader || !faixa) return;
+
+          const atualizarProgresso = () => {
+            faixa.querySelectorAll('.card-upload-transitorio').forEach(
+              (card) => card.remove()
+            );
+            const arquivos = uploader.querySelectorAll(
+              '[data-testid="stFileUploaderFile"]'
+            );
+            arquivos.forEach((arquivo) => {
+              const nome = arquivo.querySelector('[data-testid="stFileUploaderFileName"]')
+                ?.textContent?.trim() || arquivo.textContent.trim().split('\n')[0];
+              const barra = arquivo.querySelector('[role="progressbar"]');
+              const atributo = barra?.getAttribute('aria-valuenow');
+              const valor = atributo === null || atributo === undefined ? NaN : Number(atributo);
+              const progresso = Number.isFinite(valor) ? Math.max(0, Math.min(100, valor)) : null;
+              const card = doc.createElement('div');
+              card.className = 'card-upload-transitorio';
+              card.innerHTML = `
+                <span class="icone-arquivo" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l3 3v14H7z"/>
+                  <path d="M14 3.5v3h3M10 11h4M10 14h4"/></svg>
+                </span>
+                <span class="dados-upload-transitorio"><strong></strong>
+                  <small>Enviando... ${progresso === null ? '' : `${progresso}%`}</small>
+                  <span class="trilho-upload"><i></i></span>
+                </span>`;
+              card.querySelector('strong').textContent = nome;
+              card.querySelector('.trilho-upload i').style.width =
+                `${progresso === null ? 0 : progresso}%`;
+              faixa.appendChild(card);
+            });
+          };
+          atualizarProgresso();
+          new MutationObserver(atualizarProgresso).observe(uploader, {
+            childList: true, subtree: true, attributes: true,
+            attributeFilter: ['aria-valuenow', 'style']
+          });
+        })();
+        </script>
+        """,
+        height=1,
+    )
 
 
 def _renderizar_controles(
@@ -303,11 +463,12 @@ def _renderizar_controles(
             with st.container(key="anexar_csv"):
                 geracao = st.session_state.get(f"geracao_upload_{conversa.id}", 0)
                 arquivos = st.file_uploader(
-                    "Anexar CSV",
-                    type=["csv"],
+                    "Anexar CSV ou ZIP",
+                    type=["csv", "zip"],
                     accept_multiple_files=True,
                     key=f"csvs_{conversa.id}_{geracao}",
-                    help="Arquivos UTF-8 ou Windows-1252 de até 1 GB",
+                    help=("Arquivos CSV de até 1 GB ou um ZIP contendo um ou "
+                          "mais CSVs"),
                     label_visibility="collapsed",
                 )
         with pergunta:
@@ -318,14 +479,17 @@ def _renderizar_controles(
                     texto_pergunta = st.text_input(
                         "Pergunta",
                         placeholder=("Pergunte sobre seus dados..." if habilitado
-                                     else "Anexe um CSV para começar"),
+                                     else "Anexe um CSV ou ZIP para começar"),
                         disabled=not habilitado,
                         label_visibility="collapsed",
                     )
                 with envio:
-                    enviar = st.form_submit_button(
-                        "↑", disabled=not habilitado, help="Enviar"
-                    )
+                    with st.container(key="enviar_mensagem"):
+                        enviar = st.form_submit_button(
+                            "↑", disabled=not habilitado, help="Enviar mensagem"
+                        )
+
+    _conectar_seletor_compartilhado()
 
     if arquivos:
         conversa_capturada = conversa.id
@@ -363,19 +527,17 @@ def _renderizar_controles(
                         "Consultando os dados...", expanded=True
                     ) as estado_execucao:
                         painel_etapas = st.empty()
-                        etapas: list[str] = []
+                        etapas: list[MensagemProgresso] = []
 
-                        def apresentar_etapa(etapa: str) -> None:
+                        def apresentar_etapa(etapa: MensagemProgresso) -> None:
                             if etapas and etapas[-1] == etapa:
                                 return
                             etapas.append(etapa)
-                            linhas = [
-                                f"✓ {escape(item)}" for item in etapas[:-1]
-                            ]
-                            linhas.append(f"◌ {escape(etapas[-1])}")
-                            painel_etapas.markdown("  \n".join(linhas))
+                            painel_etapas.markdown(
+                                _html_etapas(etapas), unsafe_allow_html=True
+                            )
 
-                        fila_etapas: Queue[str] = Queue()
+                        fila_etapas: Queue[MensagemProgresso] = Queue()
                         with ThreadPoolExecutor(
                             max_workers=1,
                             thread_name_prefix="consulta-agente",
@@ -392,7 +554,7 @@ def _renderizar_controles(
                                 except Empty:
                                     sleep(0.05)
                             resultado = futuro.result()
-                        apresentar_etapa("Análise concluída")
+                        apresentar_etapa(MensagemProgresso("Análise concluída"))
                         estado_execucao.update(
                             label="Análise concluída",
                             state="complete",
@@ -418,8 +580,8 @@ def _renderizar_controles(
         st.error(aviso_consulta)
 
     st.markdown(
-        '<div class="legenda-composer">Somente arquivos CSV · respostas calculadas '
-        "sobre os dados desta conversa.</div>",
+        '<div class="legenda-composer">Arquivos CSV ou ZIP contendo CSVs · '
+        "respostas calculadas sobre os dados desta conversa.</div>",
         unsafe_allow_html=True,
     )
 

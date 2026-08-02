@@ -11,22 +11,25 @@ telas estreitas, o comportamento recolhível nativo do Streamlit libera a área 
 chat.
 
 O cabeçalho mostra o título editável e o provedor persistido da conversa. A área
-central possui histórico rolável. O rodapé reúne chips dos arquivos e um composer
-em formato de pílula com upload múltiplo, pergunta e envio.
+central possui histórico rolável, limitado antes do rodapé para não invadir os
+controles. O rodapé reúne uma faixa horizontal rolável de cards de arquivos e um
+composer em formato de pílula com upload múltiplo, pergunta e envio.
 
 ## Estados e conteúdo
 
 - Sem arquivos: orienta a anexar CSVs; pergunta e envio ficam desabilitados.
 - Importando: informa que os dados estão em preparação.
-- Importação falha: mantém o chip e apresenta uma mensagem corrigível.
+- Importação falha: mantém o card, destaca a falha e oferece nova tentativa.
 - Dados prontos: sugere perguntas por totais, médias ou tendências e habilita o
   composer.
 - Consultando: bloqueia novo envio e apresenta apenas etapas públicas reais.
 - Erro: preserva a pergunta, não cria resposta do assistente e mostra orientação
   segura para tentar novamente.
 
-Cada chip pertence à conversa ativa e mostra nome, estado e, quando disponível,
-linhas e colunas. A remoção do chip também remove tabela, original e Parquet.
+Cada card pertence à conversa ativa e mostra nome, estado e, quando disponível,
+linhas e colunas. O envio usa o progresso real exposto pelo uploader. A remoção
+exige confirmação inline e também remove tabela, original e Parquet; o histórico
+anterior permanece visível e as respostas seguintes usam o contexto atualizado.
 
 ## Mensagens e resultados
 
@@ -40,10 +43,11 @@ gráfico não é reconstruído após reiniciar a aplicação.
 
 ## Composer e provedor
 
-O botão `+` aceita vários `.csv`. O campo usa “Anexe um CSV para começar” até
-existir ao menos uma importação concluída e “Pergunte sobre seus dados...” quando
-está pronto. Enter ou a seta enviam o formulário uma vez. Durante a execução os
-dois controles de envio permanecem desabilitados.
+O botão `+` do composer abre o seletor, que aceita vários `.csv` e `.zip`
+contendo CSVs. O campo orienta a anexar um CSV ou ZIP até
+existir ao menos uma importação concluída e usa “Pergunte sobre seus dados...”
+quando está pronto. Enter ou a seta enviam o formulário uma vez. Durante a
+execução os dois controles de envio permanecem desabilitados.
 
 O popover do cabeçalho oferece OpenAI e Anthropic Claude. Uma opção só é
 habilitada quando chave e modelo estão configurados, e a troca afeta somente a

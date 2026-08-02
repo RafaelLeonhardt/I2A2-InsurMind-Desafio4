@@ -11,12 +11,13 @@ no código.
 app.py
   └─ interface/pagina_chat.py              eventos e apresentação
        ├─ conversas/servico_conversas.py   ciclo de vida e histórico
-       ├─ importacoes/servico_importacoes.py  validação e catálogo de CSVs
+       ├─ importacoes/servico_importacoes.py  expansão de ZIP e catálogo de CSVs
        └─ consultas/servico_consultas.py   caso de uso da pergunta
             └─ agent/graph.py              ciclo ReAct predefinido
                  ├─ agent/provedores.py    OpenAI ou Claude
                  ├─ agent/prompts.py       disciplina analítica
                  └─ agent/tools.py         catálogo, esquema, SQL e gráfico
+                      ├─ agent/dicionario_dados.py  semântica de NF-e compartilhada
                       ├─ consultas/validador_sql.py
                       └─ data/store.py     único acesso à conexão DuckDB
 ```
@@ -58,7 +59,9 @@ pessoa                 interface          serviço          agente/ferramentas  
 3. `create_react_agent` monta o grafo ReAct predefinido do LangGraph. Não existe
    um grafo manual no projeto: os nós e transições de modelo e ferramentas são
    fornecidos pelo framework.
-4. O agente lista o catálogo e descreve cada tabela usada antes do SQL. O
+4. O agente lista o catálogo, descreve cada tabela usada e consulta o dicionário
+   semântico compartilhado antes do SQL. O dicionário é um objeto Python imutável
+   registrado como ferramenta em toda conversa, não uma tabela do catálogo. O
    validador aceita uma única consulta somente leitura, bloqueia fontes externas
    e restringe tabelas e linhas antes de o `DuckDBStore` executar o texto.
 5. A resposta não vazia é persistida. Falhas mantêm a pergunta, mas não criam uma
@@ -74,6 +77,8 @@ inventar números. Como prompts não são uma barreira de segurança, o código 
 impõe os limites:
 
 - o catálogo é montado pelo serviço e não pode ser ampliado pelo modelo;
+- o catálogo se identifica como completo e orienta a não omitir silenciosamente
+  arquivos equivalentes de outros períodos;
 - o estado da ferramenta exige listagem e descrição antes da consulta;
 - `sqlglot` analisa estrutura, tabelas e funções proibidas;
 - o store serializa operações com lock e não expõe a conexão;
@@ -106,7 +111,17 @@ Migrations versionam o esquema interno. Cada CSV válido recebe original em
 `data/processed/<conversa>/` e metadados no catálogo. Exclusões removem a
 associação correta e evitam nomes fornecidos livremente pelo usuário.
 
-O fluxo ZIP em `data/ingest.py` é legado e não participa da interface atual.
+Quando existe `CHAVE DE ACESSO`, a leitura preserva seus 44 dígitos como texto.
+Nos cabeçalhos ela é única: repetições idênticas são consolidadas e conflitos são
+recusados. Nos itens ela se repete como referência à nota. O DuckDB cria índice
+único para cabeçalhos e índice comum para itens, e o agente recebe a obrigação de
+usar essa coluna no relacionamento entre as duas granularidades.
+
+Quando o upload é um ZIP, `ServicoImportacoes` lê em memória somente seus membros
+com extensão `.csv` e encaminha cada um ao mesmo caso de uso do upload direto.
+O contêiner ZIP e arquivos de outros formatos não são catalogados nem gravados.
+O fluxo ZIP baseado em caminho de `data/ingest.py` permanece legado e não
+participa da interface atual.
 
 ### Plotly e Streamlit
 

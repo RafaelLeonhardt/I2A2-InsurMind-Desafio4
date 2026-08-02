@@ -43,7 +43,7 @@ def orientacao_estado_vazio(importacoes: list[Importacao]) -> tuple[str, str]:
         )
     return (
         "Comece uma nova análise",
-        "Anexe um ou mais arquivos CSV e faça perguntas sobre os dados em linguagem natural.",
+        "Anexe arquivos CSV ou um ZIP contendo CSVs e faça perguntas sobre os dados.",
     )
 
 

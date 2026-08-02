@@ -94,9 +94,10 @@ class DuckDBStore:
                 self._con.execute("COMMIT")
 
     def criar_tabela_importada(
-        self, table_name: str, df: pd.DataFrame, parquet_path: Path
+        self, table_name: str, df: pd.DataFrame, parquet_path: Path,
+        coluna_indexada: str | None = None, indice_unico: bool = False,
     ) -> None:
-        """Cria uma tabela exclusiva e sua cópia Parquet sem substituir dados."""
+        """Cria tabela, índice analítico opcional e cópia Parquet."""
         parquet_path.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
             self._con.register("_dados_importacao", df)
@@ -104,6 +105,13 @@ class DuckDBStore:
                 self._con.execute(
                     f'CREATE TABLE "{table_name}" AS SELECT * FROM _dados_importacao'
                 )
+                if coluna_indexada is not None:
+                    coluna_sql = coluna_indexada.replace('"', '""')
+                    unicidade = "UNIQUE " if indice_unico else ""
+                    self._con.execute(
+                        f'CREATE {unicidade}INDEX "idx_{table_name}_chave_acesso" '
+                        f'ON "{table_name}" ("{coluna_sql}")'
+                    )
                 df.to_parquet(parquet_path, index=False)
             except Exception:
                 self._con.execute(f'DROP TABLE IF EXISTS "{table_name}"')

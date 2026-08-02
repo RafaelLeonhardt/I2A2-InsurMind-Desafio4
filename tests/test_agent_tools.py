@@ -1,6 +1,7 @@
 import pytest
 
-from src.agent.modelos import ContextoExecucao, TabelaPermitida
+from src.agent.modelos import ContextoExecucao, OrigemProgresso, TabelaPermitida
+from src.agent.prompts import SYSTEM_PROMPT
 from src.agent.tools import build_tools
 from src.conversas.modelos import ProvedorLLM
 from src.data.store import DuckDBStore
@@ -25,6 +26,85 @@ def test_ferramentas_limitam_resultado_e_bloqueiam_outra_tabela(tmp_path):
     assert "RESULTADO LIMITADO" in limitado
     assert recusado.startswith("FALHA:")
     assert descricao.startswith("FALHA:")
+
+
+def test_catalogo_alerta_para_considerar_todos_os_periodos(tmp_path):
+    store = DuckDBStore(tmp_path / "periodos.duckdb")
+    store.execute("CREATE TABLE notas_2024(id INTEGER)")
+    store.execute("CREATE TABLE notas_2025(id INTEGER)")
+    contexto = ContextoExecucao(
+        "c1", ProvedorLLM.OPENAI, (),
+        (
+            TabelaPermitida("202401_notas.csv", "notas_2024", 100, 1),
+            TabelaPermitida("202505_notas.csv", "notas_2025", 150_976, 1),
+        ),
+    )
+    ferramentas = {f.name: f for f in build_tools(store, contexto, [])}
+
+    catalogo = ferramentas["listar_dados_disponiveis"].invoke({})
+
+    assert "CATÁLOGO COMPLETO (2 arquivo(s))" in catalogo
+    assert "202401_notas.csv" in catalogo
+    assert "202505_notas.csv" in catalogo
+    assert "não restrinja o período silenciosamente" in catalogo
+
+
+def test_prompt_exige_chave_de_acesso_no_vinculo_entre_nota_e_itens():
+    assert 'use exclusivamente\n  "CHAVE DE ACESSO"' in SYSTEM_PROMPT
+    assert "Nunca relacione essas tabelas apenas por ano" in SYSTEM_PROMPT
+
+
+def test_dicionario_fica_disponivel_em_toda_fabrica_de_ferramentas(tmp_path):
+    store = DuckDBStore(tmp_path / "dicionario.duckdb")
+    contexto = ContextoExecucao("c1", ProvedorLLM.OPENAI, (), ())
+
+    ferramentas = {f.name: f for f in build_tools(store, contexto, [])}
+    resposta = ferramentas["consultar_dicionario_dados"].invoke(
+        {"termos": "DATA EMISSÃO, VALOR NOTA FISCAL"}
+    )
+
+    assert "CAMPO: DATA EMISSÃO" in resposta
+    assert "TRY_STRPTIME" in resposta
+    assert "CAMPO: VALOR NOTA FISCAL" in resposta
+    assert "DECIMAL(18,2)" in resposta
+
+
+def test_dicionario_lista_indice_e_informa_busca_sem_resultado(tmp_path):
+    store = DuckDBStore(tmp_path / "indice_dicionario.duckdb")
+    contexto = ContextoExecucao("c1", ProvedorLLM.OPENAI, (), ())
+    ferramentas = {f.name: f for f in build_tools(store, contexto, [])}
+
+    indice = ferramentas["consultar_dicionario_dados"].invoke({"termos": ""})
+    ausente = ferramentas["consultar_dicionario_dados"].invoke(
+        {"termos": "coluna inexistente"}
+    )
+
+    assert "ÍNDICE (30 campos)" in indice
+    assert "CHAVE DE ACESSO" in indice
+    assert ausente.startswith("FALHA:")
+
+
+def test_prompt_exige_consulta_automatica_ao_dicionario():
+    assert "consulte no dicionário" in SYSTEM_PROMPT
+    assert "não é um arquivo do catálogo nem uma tabela SQL" in SYSTEM_PROMPT
+
+
+def test_ferramentas_classificam_mensagens_de_progresso(tmp_path):
+    store = DuckDBStore(tmp_path / "progresso.duckdb")
+    store.execute("CREATE TABLE dados(id INTEGER)")
+    etapas = []
+    contexto = ContextoExecucao(
+        "c1",
+        ProvedorLLM.OPENAI,
+        (),
+        (TabelaPermitida("dados.csv", "dados", 0, 1),),
+        etapas.append,
+    )
+    ferramentas = {f.name: f for f in build_tools(store, contexto, [])}
+
+    ferramentas["listar_dados_disponiveis"].invoke({})
+
+    assert etapas[0].origem == OrigemProgresso.FERRAMENTA
 
 
 def _ferramentas_analiticas(tmp_path, figures=None, max_rows=20, max_chars=20_000):

@@ -1,8 +1,10 @@
 from io import BytesIO
+from zipfile import ZipFile
 
-from src.conversas.servico_conversas import ServicoConversas
+import duckdb
 import pytest
 
+from src.conversas.servico_conversas import ServicoConversas
 from src.data.migrations import ErroMigration, inicializar_banco
 from src.data.repositorio_conversas import RepositorioConversas
 from src.data.repositorio_importacoes import RepositorioImportacoes
@@ -31,6 +33,14 @@ def _contexto(tmp_path):
     return store, conversas, importacoes
 
 
+def _zip(**arquivos: bytes) -> bytes:
+    conteudo = BytesIO()
+    with ZipFile(conteudo, "w") as zip_file:
+        for nome, dados in arquivos.items():
+            zip_file.writestr(nome, dados)
+    return conteudo.getvalue()
+
+
 def test_importa_csvs_homonimos_sem_colisao_e_isola_conversa(tmp_path):
     store, conversas, servico = _contexto(tmp_path)
     primeira = conversas.criar()
@@ -44,6 +54,69 @@ def test_importa_csvs_homonimos_sem_colisao_e_isola_conversa(tmp_path):
     assert len(servico.listar(primeira.id)) == 2
     assert servico.listar(segunda.id) == []
     assert store.query(f'SELECT valor FROM "{a.importacao.tabela_fisica}"').iloc[0, 0] == 10
+
+
+def test_importa_somente_csvs_contidos_no_zip_sem_catalogar_o_zip(tmp_path):
+    _, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+    conteudo = _zip(**{
+        "pasta/cabecalhos.csv": b"id,valor\n1,10\n",
+        "itens.CSV": b"id;quantidade\n1;2\n",
+        "leia-me.txt": b"nao importar",
+    })
+
+    resultados = servico.importar_lote(
+        conversa.id, [Upload("lote-de-notas.zip", conteudo)]
+    )
+
+    assert all(resultado.sucesso for resultado in resultados)
+    assert [resultado.nome_original for resultado in resultados] == [
+        "cabecalhos.csv", "itens.CSV",
+    ]
+    importacoes = servico.listar(conversa.id)
+    assert {item.nome_original for item in importacoes} == {
+        "cabecalhos.csv", "itens.CSV",
+    }
+    assert not any("zip" in item.nome_original.lower() for item in importacoes)
+    assert not any(caminho.suffix == ".zip" for caminho in (tmp_path / "raw").rglob("*"))
+
+
+def test_zip_sem_csv_nao_cria_registro(tmp_path):
+    _, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+
+    resultados = servico.importar_lote(
+        conversa.id, [Upload("documentos.zip", _zip(**{"leia-me.txt": b"texto"}))]
+    )
+
+    assert len(resultados) == 1
+    assert resultados[0].erro == "O arquivo ZIP não contém nenhum arquivo CSV."
+    assert servico.listar(conversa.id) == []
+
+
+def test_zip_invalido_nao_cria_registro(tmp_path):
+    _, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+
+    resultados = servico.importar_lote(
+        conversa.id, [Upload("corrompido.zip", b"nao e um zip")]
+    )
+
+    assert resultados[0].erro == "Não foi possível abrir o arquivo ZIP."
+    assert servico.listar(conversa.id) == []
+
+
+def test_csv_do_zip_respeita_limite_sem_ser_descompactado_ou_registrado(tmp_path):
+    _, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+
+    resultados = servico.importar_lote(
+        conversa.id, [Upload("grande.zip", _zip(**{"grande.csv": b"x" * 1025}))]
+    )
+
+    assert resultados[0].nome_original == "grande.csv"
+    assert "excede o limite" in resultados[0].erro
+    assert servico.listar(conversa.id) == []
 
 
 def test_falha_de_csv_fica_catalogada_sem_tabela_ou_original(tmp_path):
@@ -69,6 +142,71 @@ def test_importa_csv_windows_1252_com_acentos(tmp_path):
     assert resultado.sucesso
     assert resultado.importacao.quantidade_linhas == 1
     assert resultado.importacao.quantidade_colunas == 2
+
+
+def test_chave_de_acesso_identifica_nota_e_vincula_seus_itens(tmp_path):
+    store, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+    chave = "0" + "1" * 43
+    cabecalhos = (
+        f"chave de acesso,VALOR NOTA FISCAL\n{chave},100\n{chave},100\n"
+    ).encode()
+    itens = (
+        "CHAVE DE ACESSO,NÚMERO PRODUTO,VALOR TOTAL\n"
+        f"{chave},1,40\n{chave},2,60\n"
+    ).encode()
+
+    nota = servico.importar(conversa.id, Upload("cabecalhos.csv", cabecalhos))
+    item = servico.importar(conversa.id, Upload("itens.csv", itens))
+
+    assert nota.sucesso and item.sucesso
+    assert nota.importacao.quantidade_linhas == 1
+    assert item.importacao.quantidade_linhas == 2
+    vinculados = store.query(
+        f'SELECT COUNT(*) AS total FROM "{nota.importacao.tabela_fisica}" n '
+        f'JOIN "{item.importacao.tabela_fisica}" i '
+        'ON n."CHAVE DE ACESSO" = i."CHAVE DE ACESSO"'
+    )
+    assert vinculados.iloc[0, 0] == 2
+    assert store.query(
+        f'SELECT "CHAVE DE ACESSO" FROM "{nota.importacao.tabela_fisica}"'
+    ).iloc[0, 0] == chave
+    with pytest.raises(duckdb.ConstraintException):
+        store.execute(
+            f'INSERT INTO "{nota.importacao.tabela_fisica}" VALUES (?, ?)',
+            (chave, 200),
+        )
+
+
+@pytest.mark.parametrize("conteudo, mensagem", [
+    (
+        b"CHAVE DE ACESSO,VALOR\n123,10\n",
+        "44 dígitos",
+    ),
+    (
+        (
+            "CHAVE DE ACESSO,VALOR\n"
+            f"{'1' * 44},10\n{'1' * 44},20\n"
+        ).encode(),
+        "notas diferentes",
+    ),
+])
+def test_chave_de_acesso_invalida_nao_deixa_estado_parcial(
+    tmp_path, conteudo, mensagem
+):
+    store, conversas, servico = _contexto(tmp_path)
+    conversa = conversas.criar()
+
+    resultado = servico.importar(
+        conversa.id, Upload("cabecalhos.csv", conteudo)
+    )
+
+    assert not resultado.sucesso
+    assert mensagem in resultado.erro
+    registro = servico.listar(conversa.id)[0]
+    assert registro.estado == EstadoImportacao.FALHOU
+    assert registro.tabela_fisica not in store.list_tables()
+    assert not (tmp_path / "raw" / registro.caminho_relativo).exists()
 
 
 def test_excluir_conversa_remove_tabela_e_arquivos(tmp_path):

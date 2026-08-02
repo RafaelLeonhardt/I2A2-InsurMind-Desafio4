@@ -4,8 +4,13 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 
-from src.agent.graph import ErroExecucaoAgente, _mensagens_langchain, ask
-from src.agent.modelos import ContextoExecucao
+from src.agent.graph import (
+    ErroExecucaoAgente,
+    _CallbackProgresso,
+    _mensagens_langchain,
+    ask,
+)
+from src.agent.modelos import ContextoExecucao, OrigemProgresso
 from src.config import Settings
 from src.conversas.modelos import Mensagem, ProvedorLLM
 
@@ -59,8 +64,25 @@ def test_ask_propaga_historico_limite_e_resultado_sem_rede(monkeypatch):
     assert resultado.texto == "Resultado seguro."
     assert agente.config["recursion_limit"] == 7
     assert [type(item) for item in agente.entrada["messages"]] == [HumanMessage, AIMessage]
-    assert etapas[0] == "Preparando o agente e as ferramentas"
-    assert etapas[-1] == "Validando a resposta final"
+    assert etapas[0].texto == "Preparando o agente e as ferramentas"
+    assert etapas[0].origem == OrigemProgresso.LANGCHAIN
+    assert etapas[-1].texto == "Validando a resposta final"
+    assert etapas[-1].origem == OrigemProgresso.LANGCHAIN
+
+
+def test_callback_classifica_eventos_do_modelo_como_llm():
+    etapas = []
+    callback = _CallbackProgresso(
+        replace(_contexto(), notificar_progresso=etapas.append)
+    )
+
+    callback.on_chat_model_start()
+    callback.on_llm_end()
+
+    assert [etapa.origem for etapa in etapas] == [
+        OrigemProgresso.LLM,
+        OrigemProgresso.LLM,
+    ]
 
 
 def test_ask_traduz_limite_de_passos_em_erro_publico(monkeypatch):

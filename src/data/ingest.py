@@ -8,6 +8,7 @@ extension); the agent can inspect any of them via `describe_table`.
 """
 from __future__ import annotations
 
+import csv
 import re
 import zipfile
 from pathlib import Path
@@ -48,18 +49,25 @@ def ler_csv_individual(conteudo: bytes) -> pd.DataFrame:
     if not candidatos:
         raise ErroCSV("Use vírgula ou ponto e vírgula como separador.")
     separador = max(candidatos, key=cabecalho.count)
+    campos = next(csv.reader([cabecalho], delimiter=separador))
+    normalizados = [campo.strip() for campo in campos]
+    tipos_textuais = {
+        campo: "string"
+        for campo in campos
+        if campo.strip().casefold() == "chave de acesso"
+    }
     try:
         from io import StringIO
-        df = pd.read_csv(StringIO(texto), sep=separador, dtype_backend="numpy_nullable")
+        df = pd.read_csv(
+            StringIO(texto), sep=separador, dtype=tipos_textuais or None,
+            dtype_backend="numpy_nullable",
+        )
     except Exception as erro:
         raise ErroCSV("Não foi possível interpretar o conteúdo do CSV.") from erro
     nomes = [str(coluna).strip() for coluna in df.columns]
     if not nomes or any(not nome or nome.lower().startswith("unnamed:") for nome in nomes):
         raise ErroCSV("O CSV contém nomes de colunas inválidos.")
     # O pandas altera duplicatas para .1; a inspeção do cabeçalho evita aceitar isso.
-    import csv
-    campos = next(csv.reader([cabecalho], delimiter=separador))
-    normalizados = [campo.strip() for campo in campos]
     if len(set(normalizados)) != len(normalizados):
         raise ErroCSV("O CSV contém nomes de colunas duplicados.")
     if df.empty:

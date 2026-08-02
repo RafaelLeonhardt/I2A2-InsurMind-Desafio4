@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
@@ -19,6 +20,20 @@ logger = logging.getLogger(__name__)
 
 class ErroExecucaoAgente(RuntimeError):
     """Falha pública e segura durante a coordenação do agente."""
+
+
+class _CallbackProgresso(BaseCallbackHandler):
+    """Traduz eventos internos do modelo em etapas seguras para apresentação."""
+
+    def __init__(self, contexto: ContextoExecucao):
+        self._contexto = contexto
+
+    def on_chat_model_start(self, *_args, **_kwargs) -> None:
+        nome = "OpenAI" if self._contexto.provedor.value == "openai" else "Anthropic Claude"
+        self._contexto.informar(f"Enviando o contexto ao modelo {nome}")
+
+    def on_llm_end(self, *_args, **_kwargs) -> None:
+        self._contexto.informar("Resposta do modelo recebida")
 
 
 def _mensagens_langchain(contexto: ContextoExecucao):
@@ -54,10 +69,14 @@ def ask(
         len(contexto.tabelas_permitidas),
     )
     try:
+        contexto.informar("Preparando o agente e as ferramentas")
         agent = build_agent(store, contexto, figures, config)
         result = agent.invoke(
             {"messages": _mensagens_langchain(contexto)},
-            config={"recursion_limit": config.max_agent_steps},
+            config={
+                "recursion_limit": config.max_agent_steps,
+                "callbacks": [_CallbackProgresso(contexto)],
+            },
         )
     except GraphRecursionError as erro:
         logger.exception(
@@ -75,6 +94,7 @@ def ask(
             "Não foi possível concluir a análise com o provedor selecionado. Tente novamente."
         ) from erro
     conteudo = result["messages"][-1].content
+    contexto.informar("Validando a resposta final")
     if isinstance(conteudo, list):
         conteudo = "\n".join(
             bloco.get("text", "") for bloco in conteudo if isinstance(bloco, dict)

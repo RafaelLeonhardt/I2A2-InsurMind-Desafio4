@@ -31,6 +31,7 @@ def build_tools(
     def listar_dados_disponiveis() -> str:
         """Lista somente os arquivos e tabelas disponíveis na conversa atual."""
         nonlocal catalogo_listado
+        contexto.informar("Consultando o catálogo de arquivos da conversa")
         catalogo_listado = True
         logger.debug(
             "Ferramenta listar_dados_disponiveis conversa_id=%s tabelas=%s.",
@@ -47,6 +48,7 @@ def build_tools(
     @tool
     def descrever_tabela(tabela: str) -> str:
         """Mostra nomes e tipos das colunas de uma tabela autorizada."""
+        contexto.informar("Inspecionando as colunas e os tipos dos dados")
         logger.debug(
             "Ferramenta descrever_tabela conversa_id=%s tabela=%s.",
             contexto.conversa_id, tabela,
@@ -70,6 +72,7 @@ def build_tools(
 
     def executar(sql: str):
         inicio = perf_counter()
+        contexto.informar("Validando a consulta analítica")
         logger.debug(
             "Validando SQL conversa_id=%s sql=%r.", contexto.conversa_id, sql
         )
@@ -86,6 +89,7 @@ def build_tools(
                     + ", ".join(pendentes)
                     + "."
                 )
+            contexto.informar("Executando a consulta nos dados importados")
             frame = store.executar_consulta_analitica(validada.sql)
         except ConsultaRecusada as erro:
             logger.warning(
@@ -104,6 +108,7 @@ def build_tools(
             contexto.conversa_id, sorted(validada.tabelas), len(frame),
             (perf_counter() - inicio) * 1000,
         )
+        contexto.informar(f"Consulta concluída com {len(frame)} linha(s) de resultado")
         truncado = len(frame) > max_rows
         return frame.head(max_rows), truncado
 
@@ -139,6 +144,7 @@ def build_tools(
             return "FALHA: os eixos precisam ser colunas retornadas pela consulta."
         if frame.empty:
             return "FALHA: a consulta não retornou dados para o gráfico."
+        contexto.informar("Preparando a visualização dos resultados")
         plot = {"barras": px.bar, "linhas": px.line, "dispersao": px.scatter}[tipo]
         figures.append(plot(frame, x=eixo_x, y=eixo_y, title=titulo or None))
         sufixo = " O resultado foi limitado." if estado else ""

@@ -86,6 +86,7 @@ def test_validador_aceita_consultas_analiticas(sql):
 
 def test_servico_persiste_pergunta_e_resposta_com_catalogo_isolado(tmp_path):
     contextos = []
+    etapas = []
 
     def executor(_store, contexto, _settings):
         contextos.append(contexto)
@@ -97,7 +98,9 @@ def test_servico_persiste_pergunta_e_resposta_com_catalogo_isolado(tmp_path):
     importacoes.importar(primeira.id, Upload(b"id,valor\n1,10\n2,20\n"))
     importacoes.importar(segunda.id, Upload(b"id,valor\n3,999\n"))
 
-    resultado = servico.perguntar(primeira.id, "Qual é o total?")
+    resultado = servico.perguntar(
+        primeira.id, "Qual é o total?", notificar_progresso=etapas.append
+    )
 
     assert resultado.texto == "Total calculado: 30."
     assert [m.papel for m in conversas.obter_mensagens(primeira.id)] == [
@@ -105,6 +108,11 @@ def test_servico_persiste_pergunta_e_resposta_com_catalogo_isolado(tmp_path):
     ]
     assert len(contextos[0].tabelas_permitidas) == 1
     assert contextos[0].tabelas_permitidas[0].quantidade_linhas == 2
+    assert etapas[:2] == [
+        "Validando a pergunta e os arquivos disponíveis",
+        "Preparando o histórico e o catálogo da conversa",
+    ]
+    assert etapas[-1] == "Salvando a resposta no histórico"
 
 
 def test_falha_do_agente_preserva_pergunta_sem_resposta_falsa(tmp_path):

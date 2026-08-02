@@ -78,6 +78,12 @@ resposta falsa do assistente. Texto e tabelas Markdown permanecem no histórico;
 figuras Plotly aparecem na resposta recém-executada, mas não são reconstruídas
 depois que a sessão ou o processo reinicia.
 
+Durante o processamento, uma mensagem temporária do assistente apresenta as
+etapas reais da execução: validação da entrada, preparação do contexto, chamadas
+ao provedor, inspeção dos dados, validação e execução de consultas e persistência
+da resposta. Esse acompanhamento não expõe SQL, credenciais nem raciocínio interno
+do modelo e não é persistido no histórico.
+
 Os originais ficam em `data/raw/<conversa>/<importacao>/arquivo.csv`; as cópias
 Parquet ficam em `data/processed/<conversa>/`. Esses diretórios e o banco local
 são dados de execução ignorados pelo Git. O esquema interno evolui por migrations

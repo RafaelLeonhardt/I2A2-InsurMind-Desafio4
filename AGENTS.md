@@ -146,7 +146,7 @@ não fazem parte do código-fonte.
   seja inspecionado antes da escrita de SQL e que números nunca sejam presumidos.
   Ao adicionar ferramentas, preserve essa disciplina: faça os cálculos por meio
   de `run_sql_query` e não permita que o LLM invente resultados.
-- `OPENAI_MODEL` pode ser configurado pelo arquivo `.env` e tem `gpt-4o-mini`
+- `OPENAI_MODEL` pode ser configurado pelo arquivo `.env` e tem `gpt-5.6-luna`
   como valor padrão. Não fixe um nome de modelo diretamente no código ao
   adicionar chamadas ao LLM.
 - OpenAI é o provedor principal de LLM. Anthropic Claude é o provedor

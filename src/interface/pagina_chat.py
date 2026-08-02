@@ -1,12 +1,15 @@
 """Composição da página conversacional e tratamento de seus eventos."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 import json
+import logging
 from pathlib import Path
+from queue import Empty, Queue
+from time import sleep
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from src.agent.provedores import disponibilidade_provedores, nome_provedor
 from src.conversas.modelos import Conversa, ProvedorLLM
@@ -15,6 +18,8 @@ from src.consultas.servico_consultas import ErroConsulta, ServicoConsultas
 from src.interface.estado_interface import inicializar_conexao
 from src.importacoes.modelos import EstadoImportacao
 from src.importacoes.servico_importacoes import ServicoImportacoes
+
+logger = logging.getLogger(__name__)
 
 
 def aplicar_estilos() -> None:
@@ -33,7 +38,7 @@ def _ativar_scroll_automatico_historico(conversa_id: str) -> None:
     seletor = json.dumps(
         f'[class*="st-key-historico_mensagens_{conversa_id}"]'
     )
-    components.html(
+    st.iframe(
         f"""
         <script>
         (() => {{
@@ -57,8 +62,7 @@ def _ativar_scroll_automatico_historico(conversa_id: str) -> None:
         }})();
         </script>
         """,
-        height=0,
-        scrolling=False,
+        height=1,
     )
 
 
@@ -330,9 +334,44 @@ def _renderizar_controles(
                     unsafe_allow_html=True,
                 )
                 with st.chat_message("assistant"):
-                    with st.spinner("Consultando os dados..."):
-                        resultado = consultas.perguntar(
-                            conversa_capturada, texto_pergunta
+                    with st.status(
+                        "Consultando os dados...", expanded=True
+                    ) as estado_execucao:
+                        painel_etapas = st.empty()
+                        etapas: list[str] = []
+
+                        def apresentar_etapa(etapa: str) -> None:
+                            if etapas and etapas[-1] == etapa:
+                                return
+                            etapas.append(etapa)
+                            linhas = [
+                                f"✓ {escape(item)}" for item in etapas[:-1]
+                            ]
+                            linhas.append(f"◌ {escape(etapas[-1])}")
+                            painel_etapas.markdown("  \n".join(linhas))
+
+                        fila_etapas: Queue[str] = Queue()
+                        with ThreadPoolExecutor(
+                            max_workers=1,
+                            thread_name_prefix="consulta-agente",
+                        ) as executor:
+                            futuro = executor.submit(
+                                consultas.perguntar,
+                                conversa_capturada,
+                                texto_pergunta,
+                                fila_etapas.put,
+                            )
+                            while not futuro.done() or not fila_etapas.empty():
+                                try:
+                                    apresentar_etapa(fila_etapas.get(timeout=0.1))
+                                except Empty:
+                                    sleep(0.05)
+                            resultado = futuro.result()
+                        apresentar_etapa("Análise concluída")
+                        estado_execucao.update(
+                            label="Análise concluída",
+                            state="complete",
+                            expanded=False,
                         )
         except ErroConsulta as erro:
             st.session_state.aviso_consulta = str(erro)
@@ -470,8 +509,17 @@ def renderizar_pagina(
         ):
             _renderizar_historico(servico, conversa)
             area_execucao = st.empty()
-            _ativar_scroll_automatico_historico(conversa.id)
     except Exception:
+        logger.exception(
+            "Falha ao carregar histórico conversa_id=%s.", conversa.id
+        )
         st.error("Não foi possível carregar o histórico desta conversa.")
         area_execucao = st.empty()
+    else:
+        try:
+            _ativar_scroll_automatico_historico(conversa.id)
+        except Exception:
+            logger.exception(
+                "Falha ao ativar scroll automático conversa_id=%s.", conversa.id
+            )
     _renderizar_controles(importacoes, consultas, conversa, area_execucao)

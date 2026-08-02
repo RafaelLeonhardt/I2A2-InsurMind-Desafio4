@@ -34,7 +34,17 @@ class ServicoConsultas:
         self._settings = settings or get_settings()
         self._executor = executor
 
-    def perguntar(self, conversa_id: str, pergunta: str) -> ResultadoAgente:
+    def perguntar(
+        self,
+        conversa_id: str,
+        pergunta: str,
+        notificar_progresso: Callable[[str], None] | None = None,
+    ) -> ResultadoAgente:
+        def informar(etapa: str) -> None:
+            if notificar_progresso is not None:
+                notificar_progresso(etapa)
+
+        informar("Validando a pergunta e os arquivos disponíveis")
         logger.info(
             "Pergunta recebida conversa_id=%s pergunta_chars=%d.",
             conversa_id, len(pergunta),
@@ -60,6 +70,7 @@ class ServicoConsultas:
 
         # A pergunta é durável antes da chamada externa; uma falha não cria resposta falsa.
         self._conversas.adicionar_mensagem(conversa_id, "usuario", texto)
+        informar("Preparando o histórico e o catálogo da conversa")
         logger.debug(
             "Pergunta persistida conversa_id=%s provedor=%s importacoes=%d.",
             conversa_id, conversa.provedor_llm.value, len(importacoes),
@@ -79,6 +90,7 @@ class ServicoConsultas:
                 )
                 for item in importacoes
             ),
+            notificar_progresso=notificar_progresso,
         )
         try:
             resultado = self._executor(self._store, contexto, self._settings)
@@ -94,6 +106,7 @@ class ServicoConsultas:
             ) from erro
         if self._conversas.buscar(conversa_id) is None:
             raise ErroConsulta("A conversa foi excluída durante a análise.")
+        informar("Salvando a resposta no histórico")
         self._conversas.adicionar_mensagem(conversa_id, "assistente", resultado.texto)
         logger.info(
             "Resposta persistida conversa_id=%s resposta_chars=%d figuras=%d.",

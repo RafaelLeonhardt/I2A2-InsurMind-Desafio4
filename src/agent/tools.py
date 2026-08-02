@@ -1,48 +1,83 @@
-"""Tool factory for the notas-fiscais Q&A agent.
-
-Tools are built per-session via `build_tools`, closing over the caller's
-DuckDBStore and a `figures` list. Plotly figures produced by `plot_data`
-are appended to that list rather than returned as tool output, since tool
-results only carry text back to the LLM — the Streamlit app reads
-`figures` after the graph run finishes to render any charts.
-"""
+"""Ferramentas analíticas construídas com o catálogo da conversa capturado."""
 from __future__ import annotations
 
 import plotly.express as px
 from langchain_core.tools import tool
 
+from src.agent.modelos import ContextoExecucao
+from src.consultas.validador_sql import ConsultaRecusada, validar_sql
 from src.data.store import DuckDBStore
 
 
-def build_tools(store: DuckDBStore, figures: list):
-    @tool
-    def list_tables() -> str:
-        """List the tables available in the data warehouse."""
-        return ", ".join(store.list_tables())
+def build_tools(
+    store: DuckDBStore,
+    contexto: ContextoExecucao,
+    figures: list,
+    max_rows: int = 200,
+    max_chars: int = 20_000,
+):
+    catalogo = {item.tabela_fisica: item for item in contexto.tabelas_permitidas}
 
     @tool
-    def describe_table(table_name: str) -> str:
-        """Show column names and types for a given table."""
-        return store.describe_table(table_name).to_string(index=False)
+    def listar_dados_disponiveis() -> str:
+        """Lista somente os arquivos e tabelas disponíveis na conversa atual."""
+        if not catalogo:
+            return "FALHA: não há importações concluídas nesta conversa."
+        return "\n".join(
+            f"- arquivo: {item.nome_arquivo}; tabela: {item.tabela_fisica}; "
+            f"linhas: {item.quantidade_linhas}; colunas: {item.quantidade_colunas}"
+            for item in catalogo.values()
+        )
 
     @tool
-    def run_sql_query(sql: str) -> str:
-        """Run a read-only DuckDB SQL query against the loaded tables and
-        return the result as a markdown table. Use `list_tables` and
-        `describe_table` first to learn what's available."""
-        df = store.query(sql)
-        return df.to_markdown(index=False)
+    def descrever_tabela(tabela: str) -> str:
+        """Mostra nomes e tipos das colunas de uma tabela autorizada."""
+        if tabela not in catalogo:
+            return "FALHA: tabela não autorizada ou não disponível nesta conversa."
+        try:
+            return store.describe_table(tabela).to_markdown(index=False)
+        except Exception:
+            return "FALHA: a tabela deixou de estar disponível. Atualize os arquivos."
+
+    def executar(sql: str):
+        try:
+            validada = validar_sql(sql, set(catalogo), max_rows)
+            frame = store.executar_consulta_analitica(validada.sql)
+        except ConsultaRecusada as erro:
+            return None, f"FALHA: {erro}"
+        except Exception:
+            return None, "FALHA: não foi possível executar a consulta nos dados atuais."
+        truncado = len(frame) > max_rows
+        return frame.head(max_rows), truncado
 
     @tool
-    def plot_data(sql: str, chart_type: str, x: str, y: str, title: str = "") -> str:
-        """Run a SQL query and render the result as a chart for the user.
+    def executar_consulta(sql: str) -> str:
+        """Executa um SELECT DuckDB nas tabelas autorizadas e devolve Markdown."""
+        frame, estado = executar(sql)
+        if frame is None:
+            return estado
+        texto = frame.to_markdown(index=False)
+        cortado_chars = len(texto) > max_chars
+        texto = texto[:max_chars]
+        if estado or cortado_chars:
+            texto += "\n\nRESULTADO LIMITADO: agregue ou filtre os dados em SQL."
+        return texto
 
-        chart_type must be one of: "bar", "line", "scatter".
-        """
-        df = store.query(sql)
-        plot_fn = {"bar": px.bar, "line": px.line, "scatter": px.scatter}[chart_type]
-        fig = plot_fn(df, x=x, y=y, title=title or None)
-        figures.append(fig)
-        return f"Rendered a {chart_type} chart with {len(df)} rows."
+    @tool
+    def gerar_grafico(sql: str, tipo: str, eixo_x: str, eixo_y: str, titulo: str = "") -> str:
+        """Cria gráfico de barras, linhas ou dispersão com uma consulta autorizada."""
+        if tipo not in {"barras", "linhas", "dispersao"}:
+            return "FALHA: tipo deve ser barras, linhas ou dispersao."
+        frame, estado = executar(sql)
+        if frame is None:
+            return estado
+        if eixo_x not in frame.columns or eixo_y not in frame.columns:
+            return "FALHA: os eixos precisam ser colunas retornadas pela consulta."
+        if frame.empty:
+            return "FALHA: a consulta não retornou dados para o gráfico."
+        plot = {"barras": px.bar, "linhas": px.line, "dispersao": px.scatter}[tipo]
+        figures.append(plot(frame, x=eixo_x, y=eixo_y, title=titulo or None))
+        sufixo = " O resultado foi limitado." if estado else ""
+        return f"Gráfico de {tipo} criado com {len(frame)} linhas.{sufixo}"
 
-    return [list_tables, describe_table, run_sql_query, plot_data]
+    return [listar_dados_disponiveis, descrever_tabela, executar_consulta, gerar_grafico]

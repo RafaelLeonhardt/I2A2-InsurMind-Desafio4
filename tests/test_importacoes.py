@@ -129,7 +129,8 @@ def test_adota_banco_legado_e_preserva_conversa(tmp_path):
     inicializar_banco(store)
 
     assert store.fetch_all("SELECT titulo FROM app.conversas") == [("Legada",)]
-    assert [linha[0] for linha in store.fetch_all("SELECT versao FROM app.schema_migrations ORDER BY versao")] == [1, 2]
+    assert [linha[0] for linha in store.fetch_all("SELECT versao FROM app.schema_migrations ORDER BY versao")] == [1, 2, 3]
+    assert store.fetch_all("SELECT provedor_llm FROM app.conversas") == [("openai",)]
 
 
 def test_checksum_divergente_bloqueia_inicializacao(tmp_path):

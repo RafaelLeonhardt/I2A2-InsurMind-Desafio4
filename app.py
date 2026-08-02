@@ -4,6 +4,7 @@ from __future__ import annotations
 import streamlit as st
 
 from src.conversas.servico_conversas import ServicoConversas
+from src.consultas.servico_consultas import ServicoConsultas
 from src.data.repositorio_conversas import RepositorioConversas
 from src.data.repositorio_importacoes import RepositorioImportacoes
 from src.data.migrations import inicializar_banco
@@ -20,18 +21,21 @@ st.set_page_config(
 
 
 @st.cache_resource
-def obter_servicos() -> tuple[ServicoConversas, ServicoImportacoes]:
+def obter_servicos() -> tuple[ServicoConversas, ServicoImportacoes, ServicoConsultas]:
     """Compartilha a conexão persistente sem guardar histórico na interface."""
     store = DuckDBStore()
     inicializar_banco(store)
-    importacoes = ServicoImportacoes(RepositorioImportacoes(store), store)
-    conversas = ServicoConversas(RepositorioConversas(store), importacoes)
-    return conversas, importacoes
+    repositorio_importacoes = RepositorioImportacoes(store)
+    repositorio_conversas = RepositorioConversas(store)
+    importacoes = ServicoImportacoes(repositorio_importacoes, store)
+    conversas = ServicoConversas(repositorio_conversas, importacoes)
+    consultas = ServicoConsultas(repositorio_conversas, repositorio_importacoes, store)
+    return conversas, importacoes, consultas
 
 
 def main() -> None:
-    conversas, importacoes = obter_servicos()
-    renderizar_pagina(conversas, importacoes)
+    conversas, importacoes, consultas = obter_servicos()
+    renderizar_pagina(conversas, importacoes, consultas)
 
 
 if __name__ == "__main__":

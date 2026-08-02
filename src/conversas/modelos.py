@@ -3,6 +3,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
+
+
+class ProvedorLLM(StrEnum):
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
 
 
 @dataclass(frozen=True)
@@ -11,6 +17,7 @@ class Conversa:
     titulo: str
     criada_em: datetime
     atualizada_em: datetime
+    provedor_llm: ProvedorLLM = ProvedorLLM.OPENAI
 
 
 @dataclass(frozen=True)

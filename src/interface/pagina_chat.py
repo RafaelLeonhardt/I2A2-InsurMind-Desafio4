@@ -6,8 +6,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.conversas.modelos import Conversa
+from src.agent.provedores import disponibilidade_provedores, nome_provedor
+from src.conversas.modelos import Conversa, ProvedorLLM
 from src.conversas.servico_conversas import ServicoConversas
+from src.consultas.servico_consultas import ErroConsulta, ServicoConsultas
 from src.interface.estado_interface import inicializar_conexao
 from src.importacoes.modelos import EstadoImportacao
 from src.importacoes.servico_importacoes import ServicoImportacoes
@@ -159,11 +161,12 @@ def _renderizar_historico(servico: ServicoConversas, conversa: Conversa) -> None
                 unsafe_allow_html=True,
             )
         else:
-            st.markdown(
-                '<div class="mensagem-assistente"><span aria-hidden="true"></span>'
-                f'<div>{escape(mensagem.conteudo)}</div></div>',
-                unsafe_allow_html=True,
-            )
+            with st.chat_message("assistant"):
+                st.markdown(mensagem.conteudo)
+
+    figuras = st.session_state.get(f"figuras_{conversa.id}", ())
+    for figura in figuras:
+        st.plotly_chart(figura, use_container_width=True)
 
 
 def _renderizar_importacoes(
@@ -216,7 +219,9 @@ def _renderizar_importacoes(
 
 
 def _renderizar_controles(
-    servico: ServicoImportacoes, conversa: Conversa
+    servico: ServicoImportacoes,
+    consultas: ServicoConsultas,
+    conversa: Conversa,
 ) -> None:
     _renderizar_importacoes(servico, conversa)
 
@@ -225,8 +230,13 @@ def _renderizar_controles(
         mensagem, icone = aviso
         st.toast(mensagem, icon=icone)
 
+    concluidas = [
+        item for item in servico.listar(conversa.id)
+        if item.estado == EstadoImportacao.CONCLUIDA
+    ]
+    executando = st.session_state.get("consulta_em_andamento") == conversa.id
     with st.container(key="composer"):
-        anexo, pergunta, envio = st.columns([.45, 8, .45], vertical_alignment="center")
+        anexo, pergunta = st.columns([.55, 8], vertical_alignment="center")
         with anexo:
             with st.container(key="anexar_csv"):
                 geracao = st.session_state.get(f"geracao_upload_{conversa.id}", 0)
@@ -239,15 +249,21 @@ def _renderizar_controles(
                     label_visibility="collapsed",
                 )
         with pergunta:
-            st.text_input(
-                "Pergunta",
-                placeholder="Em breve: pergunte sobre seus dados...",
-                disabled=True,
-                label_visibility="collapsed",
-            )
-        with envio:
-            with st.container(key="enviar_mensagem"):
-                st.button("↑", disabled=True, help="Enviar")
+            geracao_pergunta = st.session_state.get(f"geracao_pergunta_{conversa.id}", 0)
+            with st.form(f"pergunta_{conversa.id}_{geracao_pergunta}", border=False):
+                campo, envio = st.columns([8, .55], vertical_alignment="center")
+                with campo:
+                    texto_pergunta = st.text_input(
+                        "Pergunta",
+                        placeholder=("Pergunte sobre seus dados..." if concluidas
+                                     else "Anexe um CSV para começar"),
+                        disabled=not concluidas or executando,
+                        label_visibility="collapsed",
+                    )
+                with envio:
+                    enviar = st.form_submit_button(
+                        "↑", disabled=not concluidas or executando, help="Enviar"
+                    )
 
     if arquivos:
         conversa_capturada = conversa.id
@@ -266,9 +282,32 @@ def _renderizar_controles(
         st.session_state[f"geracao_upload_{conversa.id}"] = geracao + 1
         st.rerun()
 
+    if enviar:
+        conversa_capturada = conversa.id
+        st.session_state.consulta_em_andamento = conversa_capturada
+        try:
+            with st.spinner("Consultando os dados..."):
+                resultado = consultas.perguntar(conversa_capturada, texto_pergunta)
+        except ErroConsulta as erro:
+            st.session_state.aviso_consulta = str(erro)
+        except Exception:
+            st.session_state.aviso_consulta = (
+                "Não foi possível concluir a análise. Tente novamente."
+            )
+        else:
+            st.session_state[f"figuras_{conversa_capturada}"] = resultado.figuras
+            st.session_state[f"geracao_pergunta_{conversa_capturada}"] = geracao_pergunta + 1
+        finally:
+            st.session_state.pop("consulta_em_andamento", None)
+        st.rerun()
+
+    aviso_consulta = st.session_state.pop("aviso_consulta", None)
+    if aviso_consulta:
+        st.error(aviso_consulta)
+
     st.markdown(
-        '<div class="legenda-composer">Somente arquivos CSV · perguntas e envio '
-        "serão ativados em uma etapa futura.</div>",
+        '<div class="legenda-composer">Somente arquivos CSV · respostas calculadas '
+        "sobre os dados desta conversa.</div>",
         unsafe_allow_html=True,
     )
 
@@ -278,9 +317,28 @@ def _renderizar_cabecalho_conversa(
 ) -> None:
     """Exibe o título ou seu formulário de edição inline."""
     editando = st.session_state.get("titulo_em_edicao_id") == conversa.id
+    disponibilidade = disponibilidade_provedores()
+
+    def renderizar_seletor() -> None:
+        with st.container(key=f"seletor_provedor_{conversa.id}"):
+            with st.popover(nome_provedor(conversa.provedor_llm)):
+                for provedor in ProvedorLLM:
+                    disponivel, explicacao = disponibilidade[provedor]
+                    if st.button(
+                        nome_provedor(provedor),
+                        key=f"provedor_{conversa.id}_{provedor.value}",
+                        disabled=not disponivel or provedor == conversa.provedor_llm,
+                        help=None if disponivel else explicacao,
+                        use_container_width=True,
+                    ):
+                        servico.alterar_provedor(conversa.id, provedor)
+                        st.rerun()
+
     with st.container(key="cabecalho_conversa"):
         if not editando:
-            titulo, editar = st.columns([12, 1.4], vertical_alignment="center")
+            titulo, editar, provedor = st.columns(
+                [12, .55, 2.2], gap="small", vertical_alignment="center"
+            )
             with titulo:
                 st.markdown(
                     f'<div class="titulo-conversa">'
@@ -292,29 +350,40 @@ def _renderizar_cabecalho_conversa(
                     "Editar",
                     key=f"editar_titulo_{conversa.id}",
                     help="Editar título",
-                    use_container_width=True,
+                    icon=":material/edit:",
                 ):
                     st.session_state.titulo_em_edicao_id = conversa.id
                     st.rerun()
+            with provedor:
+                renderizar_seletor()
             return
 
-        with st.form(key=f"form_titulo_{conversa.id}", border=False):
-            campo, salvar, cancelar = st.columns(
-                [8, 1.25, 1.45], vertical_alignment="bottom"
-            )
-            with campo:
-                novo_titulo = st.text_input(
-                    "Título da conversa",
-                    value=conversa.titulo,
-                    max_chars=120,
-                    label_visibility="collapsed",
+        edicao, provedor = st.columns(
+            [12.55, 2.2], gap="small", vertical_alignment="center"
+        )
+        with edicao:
+            with st.form(key=f"form_titulo_{conversa.id}", border=False):
+                campo, salvar, cancelar = st.columns(
+                    [10, .55, .55], gap="small", vertical_alignment="center"
                 )
-            with salvar:
-                confirmou = st.form_submit_button(
-                    "Salvar", type="primary", use_container_width=True
-                )
-            with cancelar:
-                cancelou = st.form_submit_button("Cancelar", use_container_width=True)
+                with campo:
+                    novo_titulo = st.text_input(
+                        "Título da conversa",
+                        value=conversa.titulo,
+                        max_chars=120,
+                        label_visibility="collapsed",
+                    )
+                with salvar:
+                    confirmou = st.form_submit_button(
+                        "Salvar", type="primary", icon=":material/check:",
+                        help="Salvar título"
+                    )
+                with cancelar:
+                    cancelou = st.form_submit_button(
+                        "Cancelar", icon=":material/close:", help="Cancelar edição"
+                    )
+        with provedor:
+            renderizar_seletor()
 
         if cancelou:
             st.session_state.pop("titulo_em_edicao_id", None)
@@ -332,7 +401,9 @@ def _renderizar_cabecalho_conversa(
 
 
 def renderizar_pagina(
-    servico: ServicoConversas, importacoes: ServicoImportacoes
+    servico: ServicoConversas,
+    importacoes: ServicoImportacoes,
+    consultas: ServicoConsultas,
 ) -> None:
     aplicar_estilos()
     try:
@@ -350,4 +421,4 @@ def renderizar_pagina(
         _renderizar_historico(servico, conversa)
     except Exception:
         st.error("Não foi possível carregar o histórico desta conversa.")
-    _renderizar_controles(importacoes, conversa)
+    _renderizar_controles(importacoes, consultas, conversa)

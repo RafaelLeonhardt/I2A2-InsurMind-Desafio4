@@ -41,6 +41,11 @@ class DuckDBStore:
         with self._lock:
             return self._con.execute(sql).fetchdf()
 
+    def executar_consulta_analitica(self, sql_validado: str) -> pd.DataFrame:
+        """Executa SQL que já passou pela política de leitura da aplicação."""
+        with self._lock:
+            return self._con.execute(sql_validado).fetchdf()
+
     def execute(self, sql: str, parameters: Sequence[object] = ()) -> None:
         """Executa uma instrução parametrizada sem expor a conexão DuckDB."""
         with self._lock:

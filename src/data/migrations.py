@@ -87,7 +87,7 @@ def inicializar_banco(store: DuckDBStore) -> None:
                 migration.sql, migration.versao, migration.nome, migration.checksum
             )
     essenciais = {
-        "app.conversas": ["id", "titulo", "criada_em", "atualizada_em"],
+        "app.conversas": ["id", "titulo", "criada_em", "atualizada_em", "provedor_llm"],
         "app.mensagens": ["id", "conversa_id", "papel", "conteudo", "criada_em"],
         "app.importacoes": [
             "id", "conversa_id", "nome_original", "nome_armazenado",

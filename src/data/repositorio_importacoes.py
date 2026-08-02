@@ -85,6 +85,14 @@ class RepositorioImportacoes:
         )
         return [_modelo(linha) for linha in linhas]
 
+    def listar_concluidas(self, conversa_id: str) -> list[Importacao]:
+        linhas = self._store.fetch_all(
+            f"SELECT {_CAMPOS} FROM app.importacoes "
+            "WHERE conversa_id = ? AND estado = 'concluida' "
+            "ORDER BY criada_em, id", (conversa_id,)
+        )
+        return [_modelo(linha) for linha in linhas]
+
     def buscar_da_conversa(
         self, conversa_id: str, importacao_id: str
     ) -> Importacao | None:

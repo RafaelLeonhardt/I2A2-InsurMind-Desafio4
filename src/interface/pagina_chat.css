@@ -162,24 +162,38 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], button, input {
     font-size: 14.5px; font-weight: 600; line-height: 1.6;
     text-overflow: ellipsis; white-space: nowrap;
 }
-.st-key-cabecalho_conversa [class*="st-key-editar_titulo_"] button {
-    min-height: 34px; padding: 6px 10px;
-    border: 1px solid var(--border); border-radius: 8px;
-    background: white; color: var(--text-secondary); font-size: 12.5px;
-    box-shadow: none;
+.st-key-cabecalho_conversa [class*="st-key-editar_titulo_"] button,
+.st-key-cabecalho_conversa [data-testid="stForm"] button {
+    width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0;
+    border: 0; border-radius: 7px; background: transparent;
+    color: var(--text-secondary); box-shadow: none;
 }
 .st-key-cabecalho_conversa [class*="st-key-editar_titulo_"] button:hover {
-    border-color: var(--border-strong); background: #F7F6F2;
-    color: var(--text-primary);
+    background: #F0EFEA; color: var(--text-primary);
 }
+.st-key-cabecalho_conversa [class*="st-key-editar_titulo_"] button p,
+.st-key-cabecalho_conversa [data-testid="stForm"] button p { display: none; }
 .st-key-cabecalho_conversa [data-testid="stForm"] { width: 100%; }
 .st-key-cabecalho_conversa [data-testid="stTextInputRootElement"] {
     min-height: 38px; border-color: var(--border-strong); border-radius: 8px;
     box-shadow: none;
 }
-.st-key-cabecalho_conversa [data-testid="stForm"] button {
-    min-height: 38px; padding: 7px 10px; border-radius: 8px;
-    font-size: 12.5px; box-shadow: none;
+.st-key-cabecalho_conversa [data-testid="stForm"] button[kind="primary"] {
+    background: var(--accent); color: white;
+}
+.st-key-cabecalho_conversa [data-testid="stForm"] button:hover {
+    background: #F0EFEA; color: var(--text-primary);
+}
+.st-key-cabecalho_conversa [data-testid="stForm"] button[kind="primary"]:hover {
+    background: var(--accent-tint-strong); color: white;
+}
+.st-key-cabecalho_conversa [class*="st-key-seletor_provedor_"] button {
+    width: 100%; min-width: 0; height: 34px; padding: 5px 10px;
+    border: 1px solid var(--border); border-radius: 9px; background: white;
+    color: var(--text-secondary); font-size: 12px; box-shadow: none;
+}
+.st-key-cabecalho_conversa [class*="st-key-seletor_provedor_"] button p {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
 .bloco-inicial {
@@ -253,6 +267,8 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], button, input {
     padding: 7px 10px 7px 14px; border: 1px solid var(--border);
     border-radius: 26px; background: var(--bg-sidebar);
 }
+.st-key-composer [data-testid="stForm"] { border: 0; padding: 0; }
+.st-key-composer [data-testid="stForm"] [data-testid="stHorizontalBlock"] { gap: 4px; }
 .st-key-composer [data-testid="stHorizontalBlock"] { align-items: center; gap: 7px; }
 .st-key-composer [data-testid="stTextInputRootElement"] { border: 0; background: transparent; box-shadow: none; }
 .st-key-composer input { font-size: 14px; -webkit-text-fill-color: var(--text-tertiary); }

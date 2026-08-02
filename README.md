@@ -1,12 +1,12 @@
 # Desafio 4 — Consulta Inteligente de Arquivos CSV
 
-Protótipo de uma interface conversacional para análise de notas fiscais. A etapa
-atual permite criar, selecionar, recuperar e excluir múltiplas conversas e
-importar arquivos CSV isolados por conversa, com catálogo persistido em DuckDB.
+Aplicação conversacional para analisar notas fiscais e outros dados tabulares em
+CSV. Ela mantém múltiplas conversas, importa arquivos isolados por conversa e
+responde perguntas em linguagem natural com cálculos executados no DuckDB por
+um agente LangGraph.
 
 As conversas e seus arquivos são públicos e globais: todas as pessoas conectadas
-enxergam e podem excluir o mesmo conteúdo. Não use dados sensíveis. O envio de
-mensagens e a execução do agente permanecem desabilitados.
+enxergam, alteram e podem excluir o mesmo conteúdo. Não use dados sensíveis.
 
 ## Stack
 
@@ -47,11 +47,29 @@ composer abre a seleção e a importação começa assim que os arquivos são es
 Cada item importado aparece acima do composer e pode ser removido pelo botão `×`;
 a exclusão também remove sua tabela, o original e a cópia Parquet.
 
+Com ao menos uma importação concluída, o composer aceita perguntas sobre os dados.
+O agente recebe o histórico recente, descobre e descreve o esquema e executa
+somente consultas `SELECT` nas tabelas da conversa ativa. Escrita, múltiplas
+instruções, esquemas internos, tabelas de outra conversa e funções de acesso a
+fontes externas são recusados antes do DuckDB. Resultados extensos são limitados
+explicitamente e devem ser agregados em SQL.
+
+O seletor junto ao composer persiste `OpenAI` ou `Anthropic Claude` por conversa.
+Cada opção só fica disponível quando sua chave e seu modelo estão definidos no
+`.env`; modelos não são expostos nem editáveis na interface. Os limites opcionais
+estão documentados em `.env.example`: histórico, pergunta, linhas, caracteres do
+resultado e passos do agente. A suíte automatizada não usa a rede.
+
+Perguntas são persistidas antes da execução. Uma falha do modelo não cria uma
+resposta falsa do assistente. Texto e tabelas Markdown permanecem no histórico;
+figuras Plotly aparecem na resposta recém-executada, mas não são reconstruídas
+depois que a sessão ou o processo reinicia.
+
 Os originais ficam em `data/raw/<conversa>/<importacao>/arquivo.csv`; as cópias
 Parquet ficam em `data/processed/<conversa>/`. Esses diretórios e o banco local
 são dados de execução ignorados pelo Git. O esquema interno evolui por migrations
-versionadas em `src/data/migrations/`. O fluxo ZIP legado e o código do agente
-continuam no projeto, mas não são acionados por essa interface.
+versionadas em `src/data/migrations/`. O fluxo ZIP legado permanece apenas para
+compatibilidade e testes; a interface usa importações CSV catalogadas por conversa.
 
 ## Testes
 

@@ -1,2 +1,6 @@
 [server]
 maxUploadSize = 1024
+
+[client]
+# Oculta o menu nativo do Streamlit, inclusive a ação "Clear caches".
+toolbarMode = "minimal"

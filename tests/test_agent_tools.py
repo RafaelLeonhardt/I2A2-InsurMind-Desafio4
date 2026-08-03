@@ -50,8 +50,8 @@ def test_catalogo_alerta_para_considerar_todos_os_periodos(tmp_path):
 
 
 def test_prompt_exige_chave_de_acesso_no_vinculo_entre_nota_e_itens():
-    assert 'use exclusivamente\n  "CHAVE DE ACESSO"' in SYSTEM_PROMPT
-    assert "Nunca relacione essas tabelas apenas por ano" in SYSTEM_PROMPT
+    assert 'use exclusivamente\n  a coluna "CHAVE DE ACESSO"' in SYSTEM_PROMPT
+    assert "Nunca relacione cabeçalhos e itens apenas por:" in SYSTEM_PROMPT
 
 
 def test_dicionario_fica_disponivel_em_toda_fabrica_de_ferramentas(tmp_path):

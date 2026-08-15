@@ -129,6 +129,9 @@ pytest
 
 ## Documentação de arquitetura
 
+A visão consolidada solicitada para avaliação está no
+[relatório da solução atual](docs/relatorio-solucao-atual.md).
+
 A [visão arquitetural](docs/arquitetura.md) explica componentes, sequência da
 consulta, ciclo ReAct, integrações, controles determinísticos e limitações. As
 escolhas e justificativas duráveis estão nas

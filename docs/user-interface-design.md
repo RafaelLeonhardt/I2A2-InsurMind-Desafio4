@@ -57,9 +57,11 @@ conversa ativa.
 
 Os tokens efetivos estão em `src/interface/pagina_chat.css`: branco e off-white
 nos fundos, bordas suaves, texto quase preto, verde-azulado como acento e
-terracota em ações destrutivas. A fonte é Public Sans. Abaixo de 768 px, a barra
-lateral é recolhível, os paddings diminuem e histórico e composer ocupam a largura
-disponível sem rolagem horizontal da página.
+terracota em ações destrutivas. A base clara também é declarada em
+`.streamlit/config.toml`, para que componentes nativos mantenham contraste mesmo
+quando o sistema ou o navegador utiliza o modo escuro. A fonte é Public Sans.
+Abaixo de 768 px, a barra lateral é recolhível, os paddings diminuem e histórico
+e composer ocupam a largura disponível sem rolagem horizontal da página.
 
 ## Limites
 

@@ -219,6 +219,30 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], button, input {
     max-width: 760px;
     margin-right: auto;
     margin-left: auto;
+    color: var(--text-primary);
+}
+/* O Markdown das respostas é renderizado por um componente nativo. Mantemos
+   seu contraste explícito para que uma preferência escura do navegador não
+   deixe texto claro sobre a superfície branca da aplicação. */
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] h1,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] h2,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] h3,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] h4,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] strong,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] em,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] th,
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] td {
+    color: var(--text-primary) !important;
+}
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] a {
+    color: var(--accent-tint-strong) !important;
+}
+[class*="st-key-historico_mensagens_"] [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] code {
+    color: #3F403A !important;
+    background: #F3F2EE;
 }
 .titulo-conversa {
     overflow: hidden; padding-top: 5px; color: var(--text-primary);

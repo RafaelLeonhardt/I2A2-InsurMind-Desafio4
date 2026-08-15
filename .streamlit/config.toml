@@ -4,3 +4,13 @@ maxUploadSize = 1024
 [client]
 # Oculta o menu nativo do Streamlit, inclusive a ação "Clear caches".
 toolbarMode = "minimal"
+
+[theme]
+# A interface usa uma paleta clara própria. Declarar a base evita que os
+# componentes nativos herdem texto claro quando o sistema do usuário está em
+# modo escuro.
+base = "light"
+primaryColor = "#2F6F62"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F5F1"
+textColor = "#23241F"

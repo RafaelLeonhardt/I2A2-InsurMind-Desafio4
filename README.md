@@ -8,6 +8,9 @@ um agente LangGraph.
 As conversas e seus arquivos são públicos e globais: todas as pessoas conectadas
 enxergam, alteram e podem excluir o mesmo conteúdo. Não use dados sensíveis.
 
+![Demonstração da aplicação](docs/imagens/demo-001-tracking.png)
+
+
 ## Stack
 
 - Python
